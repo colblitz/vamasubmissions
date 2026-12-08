@@ -22,6 +22,7 @@ import tempfile
 import uuid
 from pathlib import Path
 from typing import Dict, Optional, Tuple
+from urllib.parse import urlparse
 from urllib.request import urlopen, Request
 
 
@@ -128,6 +129,143 @@ def find_chrome_profile_with_patreon_cookies() -> Tuple[Optional[str], Optional[
     return None, None
 
 
+def get_patreon_cookies_via_gallery_dl(chrome_profile: str) -> dict:
+    """
+    Use gallery-dl's Python API to read and decrypt Chrome cookies directly,
+    without invoking the CLI (which fails when the Patreon URL scrape fails).
+
+    gallery-dl handles OS keychain / AES-GCM decryption correctly on Linux.
+
+    Args:
+        chrome_profile: Chrome profile name (e.g. "Default", "Profile 1")
+
+    Returns:
+        Dict mapping cookie name → value for patreon.com
+    """
+    try:
+        from gallery_dl import cookies as gdl_cookies
+
+        # load_cookies expects a 5-tuple: (browser, profile, keyring, container, domain)
+        cookie_list = gdl_cookies.load_cookies(("chrome", chrome_profile, None, None, None))
+        cookies = {c.name: c.value for c in cookie_list if "patreon" in c.domain}
+        return cookies
+
+    except Exception as e:
+        print(f"[ERROR] gallery-dl cookie extraction failed: {e}")
+        return {}
+
+
+def get_chrome_cookies_linux(cookie_file: Path, url: str) -> dict:
+    """
+    Read and decrypt Chrome cookies from a SQLite file on Linux,
+    without touching the GNOME keyring / libsecret.
+
+    On Linux, Chrome encrypts cookies with AES-128-CBC using a key derived
+    via PBKDF2-SHA1 from the fixed passphrase "peanuts" (when no keyring is
+    available, which is the common headless / CI case).  Cookies whose value
+    starts with "v10" use this scheme; older cookies are stored in plaintext.
+
+    Args:
+        cookie_file: Path to Chrome's Cookies SQLite file
+        url: URL whose domain's cookies we want (e.g. "https://www.patreon.com")
+
+    Returns:
+        Dict mapping cookie name → value for the given domain
+    """
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    from cryptography.hazmat.primitives import hashes, padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    from cryptography.hazmat.backends import default_backend
+
+    # Derive the decryption key exactly as Chrome does on Linux
+    SALT = b"saltysalt"
+    IV = b" " * 16
+    KEY_LEN = 16
+    ITERATIONS = 1
+    PASSPHRASE = b"peanuts"
+
+    kdf = PBKDF2HMAC(
+        algorithm=hashes.SHA1(),
+        length=KEY_LEN,
+        salt=SALT,
+        iterations=ITERATIONS,
+        backend=default_backend(),
+    )
+    key = kdf.derive(PASSPHRASE)
+
+    def decrypt_value(encrypted: bytes) -> str:
+        """Decrypt a single cookie value."""
+        # v10 prefix marks AES-CBC encrypted values
+        if encrypted[:3] == b"v10":
+            encrypted = encrypted[3:]
+            cipher = Cipher(algorithms.AES(key), modes.CBC(IV), backend=default_backend())
+            decryptor = cipher.decryptor()
+            decrypted = decryptor.update(encrypted) + decryptor.finalize()
+            # Remove PKCS7 padding
+            unpadder = padding.PKCS7(128).unpadder()
+            decrypted = unpadder.update(decrypted) + unpadder.finalize()
+            return decrypted.decode("utf-8", errors="ignore")
+        # Plaintext (legacy)
+        if isinstance(encrypted, bytes):
+            return encrypted.decode("utf-8", errors="ignore")
+        return encrypted
+
+    # Extract the host to match against
+    parsed = urlparse(url)
+    host = parsed.netloc  # e.g. "www.patreon.com"
+    # Build a pattern that matches "patreon.com" and ".patreon.com"
+    # Chrome stores cookies with host_key like ".patreon.com" or "www.patreon.com"
+    domain_parts = host.split(".")
+    if len(domain_parts) >= 2:
+        base_domain = ".".join(domain_parts[-2:])  # "patreon.com"
+    else:
+        base_domain = host
+
+    cookies: dict = {}
+
+    # Work on a copy to avoid locking issues with a running Chrome
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".db") as tmp:
+        tmp_path = tmp.name
+    try:
+        shutil.copy2(cookie_file, tmp_path)
+        conn = sqlite3.connect(tmp_path)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT name, value, encrypted_value, host_key "
+            "FROM cookies "
+            "WHERE host_key LIKE ?",
+            (f"%{base_domain}%",),
+        )
+        for row in cursor.fetchall():
+            name = row["name"]
+            value = row["value"]
+            encrypted_value = row["encrypted_value"]
+
+            if encrypted_value:
+                try:
+                    value = decrypt_value(encrypted_value)
+                except Exception:
+                    # Fall back to plaintext value
+                    pass
+
+            cookies[name] = value
+        conn.close()
+    finally:
+        Path(tmp_path).unlink(missing_ok=True)
+
+    # Drop any cookies whose value can't be sent in an HTTP header (latin-1 only)
+    safe_cookies = {}
+    for name, value in cookies.items():
+        try:
+            value.encode("latin-1")
+            safe_cookies[name] = value
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
+
+    return safe_cookies
+
+
 def test_browser_cookies(browser_str: str) -> bool:
     """
     Test if browser profile has valid Patreon cookies.
@@ -231,65 +369,70 @@ def download_single_image(url: str, output_path: str, timeout: int = 60) -> bool
 
 def run_gallery_dl_for_post(
     post_id: str,
-    chrome_profile: str,
+    cookies_dict: dict,
     temp_dir: Path
 ) -> Optional[Dict]:
     """
-    Run gallery-dl for a single post URL to fetch metadata.
-    
+    Fetch metadata for a single Patreon post via the Patreon API.
+
+    Replaces the old gallery-dl CLI approach, which broke when Patreon
+    stopped embedding bootstrap data in the page HTML.
+
     Args:
         post_id: Patreon post ID
-        chrome_profile: Chrome profile name (e.g., "Profile 1") or browser string (e.g., "chrome:Profile 1")
-        temp_dir: Temporary directory for output
-    
+        cookies_dict: Dict of Patreon cookies (from get_patreon_cookies_via_gallery_dl)
+        temp_dir: Unused, kept for API compatibility
+
     Returns:
-        Post metadata dict from info.json or None on error
+        Post metadata dict with keys: id, title, published_at, url, images
+        where each image has: file_name, image_urls, download_url
+        Returns None on error.
     """
-    post_url = f"https://www.patreon.com/posts/{post_id}"
-    post_temp_dir = temp_dir / f"post_{post_id}"
-    post_temp_dir.mkdir(parents=True, exist_ok=True)
-    
-    # Handle both profile name and full browser string
-    if ":" in chrome_profile:
-        browser_str = chrome_profile
-    else:
-        browser_str = f"chrome:{chrome_profile}"
-    
-    cmd = [
-        "gallery-dl",
-        "--write-info-json",  # Creates one info.json per post
-        "--no-download",
-        "--option", f"base-directory={post_temp_dir}",
-        "--cookies-from-browser", browser_str,
-        post_url
-    ]
-    
+    import requests as _requests
+
+    url = f"https://www.patreon.com/api/posts/{post_id}"
+    params = {
+        "include": "images,attachments,media",
+        "fields[post]": "published_at,title,url,patreon_url",
+        "fields[media]": "id,image_urls,download_url,metadata,file_name",
+        "json-api-version": "1.0",
+    }
+
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-        
-        if result.returncode != 0:
-            print(f"[WARNING] gallery-dl failed for post {post_id}: {result.stderr[:200]}")
-            return None
-        
-        # Find info.json
-        info_json = post_temp_dir / "patreon" / "carza" / "info.json"
-        if not info_json.exists():
-            # Try finding it anywhere
-            info_files = list(post_temp_dir.rglob("info.json"))
-            if info_files:
-                info_json = info_files[0]
-            else:
-                print(f"[WARNING] No info.json found for post {post_id}")
-                return None
-        
-        # Read and return metadata
-        with open(info_json, 'r') as f:
-            metadata = json.load(f)
-            return metadata
-    
-    except subprocess.TimeoutExpired:
-        print(f"[WARNING] gallery-dl timed out for post {post_id}")
-        return None
+        r = _requests.get(url, params=params, cookies=cookies_dict, timeout=30)
+        r.raise_for_status()
+        data = r.json()
+
+        post_data = data.get("data", {})
+        attributes = post_data.get("attributes", {})
+
+        # Build image list from included media objects
+        ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp", "avif"}
+        included = data.get("included", [])
+        images = []
+        for item in included:
+            if item.get("type") != "media":
+                continue
+            attrs = item.get("attributes", {})
+            file_name = attrs.get("file_name", "")
+            # Skip non-image files (e.g. zip attachments)
+            ext = Path(file_name).suffix.lstrip(".").lower()
+            if ext and ext not in ALLOWED_IMAGE_EXTENSIONS:
+                continue
+            images.append({
+                "file_name": file_name,
+                "image_urls": attrs.get("image_urls", {}),
+                "download_url": attrs.get("download_url", ""),
+            })
+
+        return {
+            "id": post_id,
+            "title": attributes.get("title", "Untitled"),
+            "published_at": attributes.get("published_at", ""),
+            "url": attributes.get("url", ""),
+            "images": images,
+        }
+
     except Exception as e:
-        print(f"[WARNING] Error processing post {post_id}: {e}")
+        print(f"[WARNING] API fetch failed for post {post_id}: {e}")
         return None

@@ -42,6 +42,7 @@ from import_utils import (
     generate_thumbnail_filename,
     get_file_extension,
     find_chrome_profile_with_patreon_cookies,
+    get_patreon_cookies_via_gallery_dl,
     download_single_image,
     run_gallery_dl_for_post
 )
@@ -104,54 +105,32 @@ def fetch_post_ids_from_patreon(creator_username: str, since_date: datetime, chr
         chrome_profile: Chrome profile name (auto-detected if None)
     
     Returns:
-        Tuple of (post_infos, chrome_profile) where:
+        Tuple of (post_infos, cookies_dict) where:
         - post_infos: List of dicts with post_id, title, published_at, url
-        - chrome_profile: Detected or specified Chrome profile name
+        - cookies_dict: Patreon cookies dict (reuse for subsequent API calls)
     """
     print(f"[2/6] Fetching post list from Patreon API...")
-    
-    try:
-        from pycookiecheat import chrome_cookies
-    except ImportError:
-        print("[ERROR] pycookiecheat not installed. Install with: pip install pycookiecheat")
-        return []
     
     try:
         # Auto-detect Chrome profile if not specified
         if chrome_profile is None:
             print("[INFO] Auto-detecting Chrome profile with Patreon cookies...")
-            chrome_profile, cookie_file = find_chrome_profile_with_patreon_cookies()
-            
+            chrome_profile, _ = find_chrome_profile_with_patreon_cookies()
+
             if chrome_profile is None:
                 print("[ERROR] Could not find Chrome profile with Patreon cookies")
                 print("[INFO] Make sure you're logged into Patreon in Chrome")
-                return []
-        else:
-            # Use specified profile
-            import platform
-            system = platform.system()
-            
-            if system == "Darwin":  # macOS
-                cookie_file = Path.home() / "Library/Application Support/Google/Chrome" / chrome_profile / "Cookies"
-            elif system == "Linux":
-                cookie_file = Path.home() / ".config/google-chrome" / chrome_profile / "Cookies"
-            elif system == "Windows":
-                cookie_file = Path.home() / "AppData/Local/Google/Chrome/User Data" / chrome_profile / "Cookies"
-            else:
-                print(f"[ERROR] Unsupported OS: {system}")
-                return []
-            
-            if not cookie_file.exists():
-                print(f"[ERROR] Chrome cookies file not found: {cookie_file}")
-                print(f"[INFO] Make sure Chrome is closed and you're logged into Patreon")
-                return []
-        
-        # Get cookies from Chrome
-        cookies_dict = chrome_cookies(
-            'https://www.patreon.com',
-            browser='chrome',
-            cookie_file=str(cookie_file)
-        )
+                return [], None
+
+        # Use gallery-dl to export cookies — handles v11 AES-GCM encryption and
+        # OS keychain access correctly without triggering libsecret GLib errors
+        print(f"[INFO] Extracting cookies via gallery-dl (Chrome profile: {chrome_profile})...")
+        cookies_dict = get_patreon_cookies_via_gallery_dl(chrome_profile)
+
+        if not cookies_dict:
+            print("[ERROR] No Patreon cookies found — make sure you're logged into Patreon in Chrome")
+            return [], None
+        print(f"[INFO] Loaded {len(cookies_dict)} cookies for patreon.com")
         
         # Make since_date timezone-aware if it isn't
         if since_date.tzinfo is None:
@@ -250,8 +229,8 @@ def fetch_post_ids_from_patreon(creator_username: str, since_date: datetime, chr
                 break
         
         print(f"[INFO] Found {len(new_posts)} new posts across {page_num} pages")
-        return new_posts, chrome_profile
-    
+        return new_posts, cookies_dict
+
     except Exception as e:
         print(f"[ERROR] Failed to fetch post IDs: {e}")
         import traceback
@@ -259,48 +238,46 @@ def fetch_post_ids_from_patreon(creator_username: str, since_date: datetime, chr
         return [], None
 
 
-def run_gallery_dl_for_posts(post_infos: list, chrome_profile: str = "Profile 1", skip_confirmations: bool = False) -> list:
+def run_gallery_dl_for_posts(post_infos: list, cookies_dict: dict, skip_confirmations: bool = False) -> list:
     """
-    Run gallery-dl for each individual post URL to get full metadata.
-    Always parallelizes for speed.
-    
+    Fetch full metadata for each post via the Patreon API (parallelized).
+
     Args:
         post_infos: List of dicts with id, title, published_at, url
-        chrome_profile: Chrome profile name
+        cookies_dict: Patreon cookies dict from get_patreon_cookies_via_gallery_dl
         skip_confirmations: Skip confirmation prompts
-    
+
     Returns:
         List of post metadata dicts with images
     """
-    print(f"[3/6] Running gallery-dl for {len(post_infos)} individual posts...")
-    
+    print(f"[3/6] Fetching metadata for {len(post_infos)} individual posts...")
+
     print()
     print(f"[INFO] Will fetch metadata for {len(post_infos)} posts:")
     for info in post_infos:
         print(f"  - {info['id']}: {info['title']}")
     print()
-    
+
     if not skip_confirmations:
         confirm = input(f"Continue fetching metadata for {len(post_infos)} posts? (yes/no): ").strip().lower()
         if confirm != "yes":
             print("[INFO] Cancelled")
             return []
-    
+
     print()
-    
-    with tempfile.TemporaryDirectory() as temp_dir:
-        temp_path = Path(temp_dir)
-        
-        # Always parallelize for speed (use 5 workers)
+
+    temp_path = Path(tempfile.mkdtemp())
+    try:
+        # Parallelize with 5 workers
         print(f"[INFO] Using parallel execution with 5 workers...")
         posts_metadata = []
-        
+
         with ThreadPoolExecutor(max_workers=5) as executor:
             future_to_post = {
-                executor.submit(run_gallery_dl_for_post, info['id'], chrome_profile, temp_path): info
+                executor.submit(run_gallery_dl_for_post, info['id'], cookies_dict, temp_path): info
                 for info in post_infos
             }
-            
+
             for future in as_completed(future_to_post):
                 post_info = future_to_post[future]
                 try:
@@ -312,11 +289,14 @@ def run_gallery_dl_for_posts(post_infos: list, chrome_profile: str = "Profile 1"
                         print(f"[WARNING]   ✗ {post_info['id']}: Failed to fetch metadata")
                 except Exception as e:
                     print(f"[WARNING]   ✗ {post_info['id']}: Exception: {e}")
-        
+
         print()
         print(f"[INFO] Successfully fetched metadata for {len(posts_metadata)} out of {len(post_infos)} posts")
-        
+
         return posts_metadata
+    finally:
+        import shutil
+        shutil.rmtree(temp_path, ignore_errors=True)
 
 
 def download_thumbnails(posts_metadata: list, output_dir: Path, max_workers: int = 10) -> dict:
@@ -354,6 +334,12 @@ def download_thumbnails(posts_metadata: list, output_dir: Path, max_workers: int
 
             extension = get_file_extension(file_name)
             if not extension:
+                continue
+
+            # Skip non-image files (e.g. zip attachments)
+            ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp", "avif"}
+            if extension not in ALLOWED_IMAGE_EXTENSIONS:
+                print(f"[SKIP] Non-image file skipped: {file_name} (.{extension})")
                 continue
 
             # Get thumbnail URL (360x360 square, same as redownload script)
@@ -664,7 +650,7 @@ def main():
     parser.add_argument("--creator", default="vama", help="Patreon creator username")
     parser.add_argument("--days", type=int, default=7, help="Fallback days if no posts exist")
     parser.add_argument("--chrome-profile", default="Profile 1", help="Chrome profile name")
-    parser.add_argument("--staging-path", default="~/vamasubmissions/import-staging", help="Remote staging path")
+    parser.add_argument("--staging-path", default="/mnt/VamaT/import-staging", help="Remote staging path")
     parser.add_argument("--max-posts", type=int, default=None, help="Maximum number of posts to import (for testing)")
     parser.add_argument("--skip-confirmations", action="store_true", help="Skip all confirmation prompts (for automated runs)")
 
@@ -690,7 +676,7 @@ def main():
     # Step 2: Fetch post IDs from Patreon API
     # Pass None to auto-detect Chrome profile, or use --chrome-profile to specify
     chrome_profile_arg = None if args.chrome_profile == "Profile 1" else args.chrome_profile
-    post_infos, detected_chrome_profile = fetch_post_ids_from_patreon(args.creator, since_date, chrome_profile_arg)
+    post_infos, cookies_dict = fetch_post_ids_from_patreon(args.creator, since_date, chrome_profile_arg)
 
     if not post_infos:
         print("[INFO] No new posts found")
@@ -712,8 +698,8 @@ def main():
     
     print()
 
-    # Step 3: Run gallery-dl for each post to get full metadata
-    posts_metadata = run_gallery_dl_for_posts(post_infos, detected_chrome_profile, args.skip_confirmations)
+    # Step 3: Fetch full metadata for each post via Patreon API
+    posts_metadata = run_gallery_dl_for_posts(post_infos, cookies_dict, args.skip_confirmations)
 
     if not posts_metadata:
         print("[INFO] No metadata fetched, aborting")
