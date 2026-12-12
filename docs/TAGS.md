@@ -1,0 +1,62 @@
+# Tags, reviews and names
+
+How posts get their tags, characters and series, and what "reviewed" means. (Replaces the CLIP experiment in `AI_TAGS_PLAN.md`.)
+
+## The idea
+
+- Every post's images are scored by an automatic tagger (WD ViT v3, the same kind of tags as booru sites). It runs in the
+  [patreon-vault](https://github.com/) project on a GPU PC; this site only receives the results (`backend/scripts/load_tags.py`).
+- A tag on a post is **suggested** (by the model), **confirmed** or **rejected** (by a person). Search and the post card use *active* tags:
+  confirmed ones, plus the model's likely tags on a post nobody has reviewed yet.
+- A post is **reviewed** when a person has looked at its tags, characters and series. A reviewed post shows only its confirmed tags.
+  Posts that already had human tags when this was introduced (4,103) started as reviewed.
+- Edits apply at once, from any active patron; there is no approval step. Every change is in `edit_history`, review marks in `post_reviews`
+  (admins can undo from Activity).
+- Characters and series are plain text arrays on the post as before. The vault matches post titles to known names: exact matches are added
+  to unreviewed posts, the rest are shown as "Suggested:" chips on the review screen (`post_name_suggestions`).
+
+## Tables (migrations 024, 025)
+
+| table | what |
+|---|---|
+| `booru_tags` | tag dictionary: the WD vocabulary (id = Danbooru tag id, general + character) and custom tags (id >= 2000000000: `hilichurl`, `voting winner`, ...). `n_posts` = posts where it is active, `hidden` = file-description tags (watermark, artist_name, ...). |
+| `post_tags` | one row per (post, tag): `state` s/c/r, `score` (best image x 1000), `n5/n7/n9` (images at >= 0.5 / 0.7 / 0.9), `active`. |
+| `posts.reviewed_at/by` | the reviewed mark. |
+| `post_reviews` | review / unreview / edit / legacy log with what was added and removed. |
+| `post_name_suggestions` | character / series names suggested for a post. |
+
+A tag is **likely** when it scores >= 0.7 on at least 2 images or >= 0.95 on one (`n7 >= 2 OR score >= 950`). `active` is recomputed by
+`tag_service.recompute_active` after every change and every load.
+
+## Display order
+
+Confirmed tags first, then the most distinctive: `ln(published posts / max(posts with the tag, 20)) * min(n7, 8) / 8`. The card shows the first 10
+and "show all N". Tags on most posts (1girl, solo, breasts) therefore end up behind the button.
+
+## Loading (backend/scripts/load_tags.py)
+
+All idempotent; confirmed / rejected tags and reviewed posts are never overwritten.
+
+    python scripts/load_tags.py vocab            # booru vocabulary (backend/app/data)
+    python scripts/load_tags.py scores FILE      # `vault tags export` -> suggestions
+    python scripts/load_tags.py legacy           # old posts.tags -> confirmed tags, posts reviewed (done once)
+    python scripts/load_tags.py names FILE       # `vault prod-export labels`
+    python scripts/load_tags.py posts FILE       # `vault prod-export posts`: new posts (thumbnails uploaded first)
+    python scripts/load_tags.py recount          # active flags and n_posts
+
+Normal operation is one command from the vault machine: `scripts/sync_prod.sh` in patreon-vault (exports on the NAS, uploads the thumbnails of
+new posts, backs up the database, runs the loaders).
+
+Old human tags map to booru names where there is one (`stockings` -> `thighhighs`, `heels` -> `high_heels`; see `LEGACY_TO_BOORU`) and stay
+searchable under the old name through `value_aliases`; the rest are custom tags.
+
+## Thumbnails
+
+Thumbnails are WebP (360 px, q80), about 7% of the size of the PNGs they replaced; PNGs of posts that were converted are kept on the server
+until someone deletes them (`/mnt/VamaT/thumbnails`). GIFs (motion posts) are unchanged.
+
+## Tests
+
+    DEV_TEMPLATE_DB=<a database restored from prod and loaded> PYTHONPATH=. venv/bin/pytest tests
+
+The tests copy that database (`createdb -T`) and drop the copy afterwards.
