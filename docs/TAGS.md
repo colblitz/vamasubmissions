@@ -44,8 +44,12 @@ All idempotent; confirmed / rejected tags and reviewed posts are never overwritt
     python scripts/load_tags.py posts FILE       # `vault prod-export posts`: new posts (thumbnails uploaded first)
     python scripts/load_tags.py recount          # active flags and n_posts
 
-Normal operation is one command from the vault machine: `scripts/sync_prod.sh` in patreon-vault (exports on the NAS, uploads the thumbnails of
-new posts, backs up the database, runs the loaders).
+Normal operation needs nothing by hand: the patreon-vault worker on the NAS runs a `prodsync` job every hour. It connects with a restricted SSH key
+whose forced command is `backend/scripts/vault_receive.py` (via `deployment-scripts/vault-receive.sh`): it can only ask for the post ids, upload thumbnails
+(converted to WebP here) and run the three loaders. `scripts/sync_prod.sh` in patreon-vault does the same from a dev machine for a big catch-up.
+To revoke the access, delete the `thevault -> vamasubmissions sync` line from `~deploy/.ssh/authorized_keys`.
+
+Deploying: `deployment-scripts/deploy-from-local.sh` from the dev machine (push, backup, tracked migrations, build, restart, health check).
 
 Old human tags map to booru names where there is one (`stockings` -> `thighhighs`, `heels` -> `high_heels`; see `LEGACY_TO_BOORU`) and stay
 searchable under the old name through `value_aliases`; the rest are custom tags.
