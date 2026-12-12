@@ -182,10 +182,9 @@ def search_posts(
                 text(
                     "EXISTS (SELECT 1 FROM unnest(series) AS s WHERE LOWER(s) LIKE :search)"
                 ).bindparams(search=search_term),
+                # posts.tags holds the labels of the confirmed tags (kept in sync by tag_service)
                 text(
-                    "EXISTS (SELECT 1 FROM post_tags pt JOIN booru_tags bt ON bt.id = pt.tag_id "
-                    "WHERE pt.post_id = posts.id AND pt.state = 'c' "
-                    "AND LOWER(REPLACE(bt.name, '_', ' ')) LIKE :search)"
+                    "EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE LOWER(t) LIKE :search)"
                 ).bindparams(search=search_term),
             )
         )
