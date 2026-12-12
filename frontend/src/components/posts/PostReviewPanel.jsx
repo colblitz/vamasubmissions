@@ -62,6 +62,26 @@ function SuggestedChip({ item, onConfirm, onReject }) {
   );
 }
 
+function NameSuggestions({ values, onPick, disabled }) {
+  if (!values || values.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1 mb-2">
+      <span className="text-xs text-gray-500">Suggested:</span>
+      {values.map((v) => (
+        <button
+          key={v}
+          disabled={disabled}
+          onClick={() => onPick(v)}
+          className="px-2 py-0.5 rounded text-xs bg-white text-slate-700 border border-dashed border-slate-400 hover:bg-green-50 disabled:opacity-50"
+          title="Add this name to the post"
+        >
+          + {v}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Everything a person can do to one post: edit characters, series and tags (each change applies at
  * once), confirm or reject the tagger's suggestions, and mark the post reviewed ("I looked at all of it").
@@ -149,6 +169,10 @@ export default function PostReviewPanel({
   const possible = tiers?.possible || [];
   const rejected = tiers?.rejected || [];
   const hints = tiers?.character_hints || [];
+  const nameSuggestions = tiers?.name_suggestions || {
+    characters: [],
+    series: [],
+  };
 
   return (
     <div className="space-y-4 text-sm" onClick={(e) => e.stopPropagation()}>
@@ -177,6 +201,11 @@ export default function PostReviewPanel({
             </Chip>
           ))}
         </div>
+        <NameSuggestions
+          values={nameSuggestions.characters}
+          disabled={busy}
+          onPick={(v) => send({ charsAdd: [v] })}
+        />
         <TypeAhead
           kind="characters"
           placeholder="Add a character…"
@@ -209,6 +238,11 @@ export default function PostReviewPanel({
             </Chip>
           ))}
         </div>
+        <NameSuggestions
+          values={nameSuggestions.series}
+          disabled={busy}
+          onPick={(v) => send({ seriesAdd: [v] })}
+        />
         <TypeAhead
           kind="series"
           placeholder="Add a series…"

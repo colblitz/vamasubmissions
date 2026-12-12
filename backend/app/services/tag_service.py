@@ -279,6 +279,20 @@ def tiers(db: Session, post: Post) -> dict:
             likely.append(item)
         elif (score or 0) >= POSSIBLE_MIN_SCORE:
             possible.append(item)
+    names = {"characters": [], "series": []}
+    have = {
+        "character": {v.lower() for v in (post.characters or [])},
+        "series": {v.lower() for v in (post.series or [])},
+    }
+    for kind, value, score in db.execute(
+        text(
+            "SELECT kind, value, score FROM post_name_suggestions WHERE post_id = :pid "
+            "ORDER BY score DESC NULLS LAST, value"
+        ),
+        {"pid": post.id},
+    ):
+        if value.lower() not in have[kind]:
+            names["characters" if kind == "character" else "series"].append(value)
     by_w = lambda i: (-i["w"], i["label"])  # noqa: E731
     possible.sort(key=lambda i: (-(i["score"] or 0), i["label"]))
     characters.sort(key=lambda i: -(i["score"] or 0))
@@ -288,6 +302,7 @@ def tiers(db: Session, post: Post) -> dict:
         "possible": possible[:MAX_POSSIBLE],
         "rejected": sorted(rejected, key=by_w),
         "character_hints": [c["label"] for c in characters[:5]],
+        "name_suggestions": names,
     }
 
 

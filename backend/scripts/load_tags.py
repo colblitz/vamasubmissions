@@ -5,6 +5,9 @@
   python scripts/load_tags.py scores FILE            # tagger export from patreon-vault (`vault tags export`)
   python scripts/load_tags.py legacy                 # posts.tags -> confirmed tags, those posts count as reviewed
   python scripts/load_tags.py pending                # apply the old pending edit suggestions
+  python scripts/load_tags.py names FILE             # names from `vault prod-export labels`
+  python scripts/load_tags.py posts FILE             # new posts from `vault prod-export posts` (thumbnails must be uploaded)
+  python scripts/load_tags.py publish-pending        # pending posts -> published (they show up unreviewed)
   python scripts/load_tags.py recount                # n_posts of every tag, active flags of every post
   python scripts/load_tags.py stats
 
@@ -25,7 +28,20 @@ from app.services import tag_loader, tag_service  # noqa: E402
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("action", choices=["vocab", "scores", "legacy", "pending", "recount", "stats"])
+    ap.add_argument(
+        "action",
+        choices=[
+            "vocab",
+            "scores",
+            "legacy",
+            "pending",
+            "names",
+            "posts",
+            "publish-pending",
+            "recount",
+            "stats",
+        ],
+    )
     ap.add_argument("file", nargs="?")
     args = ap.parse_args()
     db = SessionLocal()
@@ -40,6 +56,22 @@ def main():
             print(tag_loader.convert_legacy_tags(db))
         elif args.action == "pending":
             print(tag_loader.apply_pending_suggestions(db))
+        elif args.action == "names":
+            if not args.file:
+                sys.exit("names needs the export file")
+            print(tag_loader.load_names(db, args.file))
+        elif args.action == "posts":
+            if not args.file:
+                sys.exit("posts needs the export file")
+            print(tag_loader.publish_new_posts(db, args.file))
+        elif args.action == "publish-pending":
+            n = db.execute(
+                text(
+                    "UPDATE posts SET status = 'published', updated_at = NOW() WHERE status = 'pending'"
+                )
+            ).rowcount
+            db.commit()
+            print("published", n)
         elif args.action == "recount":
             ids = [r[0] for r in db.execute(text("SELECT id FROM posts"))]
             for i in range(0, len(ids), 1000):

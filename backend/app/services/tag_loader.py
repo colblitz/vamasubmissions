@@ -316,3 +316,121 @@ def stats(db: Session) -> dict:
         "posts_with_tags": q("SELECT COUNT(DISTINCT post_id) FROM post_tags"),
         "reviewed_posts": q("SELECT COUNT(*) FROM posts WHERE reviewed_at IS NOT NULL"),
     }
+
+
+# ---------------------------------------------------------------------------
+# Names (characters / series) from the patreon-vault title matching
+# ---------------------------------------------------------------------------
+
+
+def load_names(db: Session, path: str, log=print) -> dict:
+    """Load `vault prod-export labels` rows.
+
+    Confirmed names are added to posts nobody has reviewed yet (unless a person removed that name from the
+    post before); suggested names are stored for the review screen. Reviewed posts only get suggestions."""
+    rows = [json.loads(line) for line in open(path)]
+    ids = {
+        r[0]: (r[1], r[2] is not None)
+        for r in db.execute(
+            text("SELECT post_id, id, reviewed_at FROM posts WHERE post_id = ANY(:p)"),
+            {"p": sorted({r["p"] for r in rows})},
+        )
+    }
+    removed = {
+        (r[0], r[1], r[2].lower())
+        for r in db.execute(
+            text(
+                "SELECT post_id, field_name, value FROM edit_history "
+                "WHERE action = 'DELETE' AND field_name IN ('characters', 'series')"
+            )
+        )
+    }
+    field = {"character": "characters", "series": "series"}
+    added = suggested = 0
+    touched = set()
+    db.execute(text("DELETE FROM post_name_suggestions WHERE source = 'vault'"))
+    for r in rows:
+        if r["p"] not in ids or r["st"] == "rejected":
+            continue
+        post_id, reviewed = ids[r["p"]]
+        f = field[r["k"]]
+        value = (r["v"] or "").strip()
+        if not value:
+            continue
+        have = (
+            db.execute(text(f"SELECT {f} FROM posts WHERE id = :i"), {"i": post_id}).scalar() or []
+        )
+        if any(v.lower() == value.lower() for v in have):
+            continue
+        if r["st"] == "confirmed" and not reviewed and (post_id, f, value.lower()) not in removed:
+            db.execute(
+                text(
+                    f"UPDATE posts SET {f} = array_append({f}, :v), updated_at = NOW() WHERE id = :i"
+                ),
+                {"v": value, "i": post_id},
+            )
+            db.execute(
+                text(
+                    "INSERT INTO edit_history (post_id, suggester_id, approver_id, field_name, action, value) "
+                    "VALUES (:i, NULL, NULL, :f, 'ADD', :v)"
+                ),
+                {"i": post_id, "f": f, "v": value},
+            )
+            added += 1
+            touched.add(post_id)
+        elif r["st"] in ("suggested", "confirmed"):
+            db.execute(
+                text(
+                    "INSERT INTO post_name_suggestions (post_id, kind, value, score) VALUES (:i, :k, :v, :s) "
+                    "ON CONFLICT (post_id, kind, value) DO UPDATE SET score = EXCLUDED.score"
+                ),
+                {"i": post_id, "k": r["k"], "v": value, "s": r.get("s")},
+            )
+            suggested += 1
+    db.commit()
+    log("  names added to %d posts" % len(touched))
+    return {
+        "rows": len(rows),
+        "names_added": added,
+        "suggestions": suggested,
+        "posts_touched": len(touched),
+    }
+
+
+# ---------------------------------------------------------------------------
+# New posts from the vault
+# ---------------------------------------------------------------------------
+
+
+def publish_new_posts(db: Session, path: str, status: str = "published", log=print) -> dict:
+    """Insert the posts of a `vault prod-export posts` file that this site does not have yet.
+
+    The thumbnails (<post>-t-NNN-<hash>.webp) must already be in static/thumbnails. They start as
+    unreviewed posts; their tags come from `load_tags.py scores` and their names from `load_names`."""
+    rows = [json.loads(line) for line in open(path)]
+    have = {r[0] for r in db.execute(text("SELECT post_id FROM posts"))}
+    n = 0
+    for r in rows:
+        if r["post_id"] in have or not r["thumbs"]:
+            continue
+        urls = ["/static/thumbnails/" + t for t in r["thumbs"]]
+        db.execute(
+            text(
+                "INSERT INTO posts (post_id, title, patreon_url, timestamp, thumbnail_url, thumbnail_urls, status, "
+                "characters, series, tags, created_at, updated_at) VALUES (:pid, :title, :url, :ts, :first, :urls, "
+                ":status, '{}', '{}', '{}', NOW(), NOW()) ON CONFLICT (post_id) DO NOTHING"
+            ),
+            {
+                "pid": r["post_id"],
+                "title": r["title"] or "Untitled",
+                "url": r["url"] or "https://www.patreon.com/posts/" + r["post_id"],
+                "ts": r["published_at"],
+                "first": urls[0],
+                "urls": urls,
+                "status": status,
+            },
+        )
+        n += 1
+    db.commit()
+    log("  inserted %d new posts" % n)
+    return {"in_file": len(rows), "inserted": n}
