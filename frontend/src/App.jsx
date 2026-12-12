@@ -10,13 +10,14 @@ import CallbackPage from "./pages/CallbackPage";
 // Phase 1: Community Features
 import SearchPage from "./pages/SearchPage";
 import CommunityRequestsPage from "./pages/CommunityRequestsPage";
-import ReviewEditsPage from "./pages/ReviewEditsPage";
+import ReviewPage from "./pages/ReviewPage";
 import AboutPage from "./pages/AboutPage";
 
 // Admin pages
 import ImportPostsPage from "./pages/admin/ImportPostsPage";
 import AliasesPage from "./pages/admin/AliasesPage";
 import StatsPage from "./pages/admin/StatsPage";
+import ActivityPage from "./pages/admin/ActivityPage";
 
 // Test pages
 import LayoutTestPage from "./pages/LayoutTestPage";
@@ -75,7 +76,7 @@ function App() {
               path="/review"
               element={
                 <ProtectedRoute>
-                  <ReviewEditsPage />
+                  <ReviewPage />
                 </ProtectedRoute>
               }
             />
@@ -103,6 +104,14 @@ function App() {
               element={
                 <ProtectedRoute requireAdmin>
                   <AliasesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/activity"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <ActivityPage />
                 </ProtectedRoute>
               }
             />

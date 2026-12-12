@@ -1,59 +1,25 @@
 import { useState } from "react";
-import EditSection from "./EditSection";
+import PostReviewPanel from "../posts/PostReviewPanel";
+import TagChips from "../posts/TagChips";
 
 /**
- * PostCardV2 component - Grid layout based on Option D (TwoColumnGridDemo)
+ * PostCardV2 component - one post in the search results.
  *
- * @param {object} post - Post object with title, characters, series, tags, thumbnail_urls, timestamp, etc.
- * @param {array} pendingEdits - Array of pending edit suggestions for this post
- * @param {function} onEditSuccess - Callback when edit is successfully submitted
+ * Shows characters, series and tags (confirmed first, then the tagger's most distinctive guesses);
+ * tapping the metadata opens the panel to fix them and to mark the post reviewed.
+ *
+ * @param {object} post - Post object with title, characters, series, tag_items, tag_total, reviewed, thumbnail_urls, timestamp, etc.
+ * @param {function} onEditSuccess - Called with (message, newState) after a change is saved
  * @param {function} onThumbnailClick - Callback when thumbnail is clicked (opens modal)
  */
-export default function PostCardV2({
-  post,
-  pendingEdits = [],
-  onEditSuccess,
-  onThumbnailClick,
-}) {
+export default function PostCardV2({ post, onEditSuccess, onThumbnailClick }) {
   const [showingEdit, setShowingEdit] = useState(false);
 
-  // Helper to get pending edits for a specific field
-  const getPendingEditsForField = (fieldName) => {
-    return pendingEdits.filter((edit) => edit.field_name === fieldName);
-  };
-
-  // Get pending additions for a field
-  const getPendingAdditions = (fieldName) => {
-    return getPendingEditsForField(fieldName).filter(
-      (edit) => edit.action === "ADD",
-    );
-  };
-
-  // Get pending deletions for a field
-  const getPendingDeletions = (fieldName) => {
-    return getPendingEditsForField(fieldName).filter(
-      (edit) => edit.action === "DELETE",
-    );
-  };
-
-  // Check if a value is pending deletion
-  const isPendingDeletion = (fieldName, value) => {
-    return getPendingDeletions(fieldName).some((edit) => edit.value === value);
-  };
-
-  // Calculate additional image count for badge
   const additionalImageCount =
     post.thumbnail_urls?.length > 1 ? post.thumbnail_urls.length - 1 : 0;
 
-  // Handle edit success - pass through message, editData, and post
-  const handleEditSuccess = (message, editData) => {
-    if (onEditSuccess) {
-      // Include post_id in editData so parent can identify which post was edited
-      const enrichedEditData = editData
-        ? { ...editData, post_id: post.post_id }
-        : null;
-      onEditSuccess(message, enrichedEditData);
-    }
+  const handleUpdate = (state) => {
+    if (onEditSuccess) onEditSuccess("Saved", state);
   };
 
   return (
@@ -82,11 +48,18 @@ export default function PostCardV2({
             <span className="text-gray-400 text-sm">No preview</span>
           </div>
         )}
+        {post.reviewed && (
+          <div
+            className="absolute top-2 left-2 bg-green-600 text-white px-2 py-0.5 rounded text-xs font-semibold"
+            title="A person has checked this post's tags, characters and series"
+          >
+            ✓ reviewed
+          </div>
+        )}
       </div>
 
       {/* Content */}
       <div className="p-3 flex-1 flex flex-col">
-        {/* Title and Date */}
         <div className="flex justify-between items-start mb-2">
           <h3 className="font-semibold text-base text-gray-900 line-clamp-2 flex-1">
             {post.title}
@@ -98,7 +71,6 @@ export default function PostCardV2({
           )}
         </div>
 
-        {/* Metadata or Edit Section - Toggle between them */}
         {!showingEdit ? (
           <div
             className="flex-1 cursor-pointer hover:bg-gray-50 transition-colors p-2 -m-2 rounded"
@@ -111,127 +83,43 @@ export default function PostCardV2({
                 setShowingEdit(true);
               }
             }}
-            aria-label="Click to suggest edits"
+            aria-label="Click to edit this post"
           >
-            {/* All badges inline - no labels */}
             <div className="flex flex-wrap gap-1 text-sm">
-              {/* Characters (red - hair color) */}
-              {post.characters?.map((char, idx) => {
-                const isDeleting = isPendingDeletion("characters", char);
-                return (
-                  <span
-                    key={`char-${idx}`}
-                    className={`px-2 py-0.5 rounded text-xs ${
-                      isDeleting ? "bg-gray-200 text-gray-400 line-through" : ""
-                    }`}
-                    style={
-                      !isDeleting
-                        ? {
-                            backgroundColor: "hsl(0deg 75% 36%)",
-                            color: "#ffffff",
-                          }
-                        : {}
-                    }
-                  >
-                    {char}
-                    {isDeleting && (
-                      <span className="ml-1 text-amber-600 no-underline">
-                        (pending removal)
-                      </span>
-                    )}
-                  </span>
-                );
-              })}
-              {getPendingAdditions("characters").map((edit, idx) => (
+              {post.characters?.map((char) => (
                 <span
-                  key={`char-pending-${idx}`}
-                  className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded text-xs"
+                  key={`char-${char}`}
+                  className="px-2 py-0.5 rounded text-xs"
+                  style={{
+                    backgroundColor: "hsl(0deg 75% 36%)",
+                    color: "#ffffff",
+                  }}
                 >
-                  {edit.value} <span className="text-xs">(pending)</span>
+                  {char}
                 </span>
               ))}
-
-              {/* Series (peach) */}
-              {post.series?.map((s, idx) => {
-                const isDeleting = isPendingDeletion("series", s);
-                return (
-                  <span
-                    key={`series-${idx}`}
-                    className={`px-2 py-0.5 rounded text-xs ${
-                      isDeleting ? "bg-gray-200 text-gray-400 line-through" : ""
-                    }`}
-                    style={
-                      !isDeleting
-                        ? {
-                            backgroundColor: "hsl(19deg 33% 90%)",
-                            color: "hsl(19deg 33% 20%)",
-                          }
-                        : {}
-                    }
-                  >
-                    {s}
-                    {isDeleting && (
-                      <span className="ml-1 text-amber-600 no-underline">
-                        (pending removal)
-                      </span>
-                    )}
-                  </span>
-                );
-              })}
-              {getPendingAdditions("series").map((edit, idx) => (
+              {post.series?.map((s) => (
                 <span
-                  key={`series-pending-${idx}`}
-                  className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded text-xs"
+                  key={`series-${s}`}
+                  className="px-2 py-0.5 rounded text-xs"
+                  style={{
+                    backgroundColor: "hsl(19deg 33% 90%)",
+                    color: "hsl(19deg 33% 20%)",
+                  }}
                 >
-                  {edit.value} <span className="text-xs">(pending)</span>
+                  {s}
                 </span>
               ))}
-
-              {/* Tags (green) */}
-              {post.tags?.slice(0, 5).map((tag, idx) => {
-                const isDeleting = isPendingDeletion("tags", tag);
-                return (
-                  <span
-                    key={`tag-${idx}`}
-                    className={`px-2 py-0.5 rounded text-xs ${
-                      isDeleting
-                        ? "bg-gray-200 text-gray-400 line-through"
-                        : "bg-slate-700 text-white"
-                    }`}
-                  >
-                    {tag}
-                    {isDeleting && (
-                      <span className="ml-1 text-amber-600 no-underline">
-                        (pending removal)
-                      </span>
-                    )}
-                  </span>
-                );
-              })}
-              {post.tags?.length > 5 && (
-                <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs">
-                  +{post.tags.length - 5}
-                </span>
-              )}
-              {getPendingAdditions("tags").map((edit, idx) => (
-                <span
-                  key={`tag-pending-${idx}`}
-                  className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded text-xs"
-                >
-                  {edit.value} <span className="text-xs">(pending)</span>
-                </span>
-              ))}
+              <TagChips
+                postId={post.id}
+                items={post.tag_items || []}
+                total={post.tag_total || 0}
+              />
             </div>
           </div>
         ) : (
           <div className="flex-1">
-            <EditSection
-              post={post}
-              pendingEdits={pendingEdits}
-              onClose={() => setShowingEdit(false)}
-              onSuccess={handleEditSuccess}
-              compact={true}
-            />
+            <PostReviewPanel post={post} onUpdate={handleUpdate} />
           </div>
         )}
 
@@ -253,7 +141,7 @@ export default function PostCardV2({
             }}
             className="px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 text-xs font-medium min-h-[44px]"
           >
-            {showingEdit ? "View Metadata" : "Suggest Edit"}
+            {showingEdit ? "Done" : post.reviewed ? "Edit" : "Review"}
           </button>
         </div>
       </div>

@@ -443,6 +443,7 @@ def get_autocomplete_tags(
     db: Session,
     query: str,
     limit: int = 10,
+    include_unused: bool = False,
 ) -> List[str]:
     """
     Get tag autocomplete suggestions (booru and custom tags, common ones first).
@@ -458,7 +459,7 @@ def get_autocomplete_tags(
     resolved_query = alias_service.AliasCache.resolve_alias(db, "tags", query)
     if resolved_query.lower() != query.lower():
         query = resolved_query
-    return tag_service.autocomplete(db, query, limit)
+    return tag_service.autocomplete(db, query, limit, include_unused)
 
 
 def get_character_series_map(

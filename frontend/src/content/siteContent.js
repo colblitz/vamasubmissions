@@ -69,7 +69,7 @@ export const siteContent = {
           "This platform is exclusive to VAMA's Patreon subscribers. We need to verify your active subscription to grant access to:",
         features: [
           "Browse character posts and artwork",
-          "Suggest and approve metadata edits",
+          "Fix tags, characters and series, and mark posts as reviewed",
           "Participate in community features",
         ],
       },
@@ -148,14 +148,19 @@ export const siteContent = {
             "Use the Search page to find posts by character name, series, or tags. You can also browse by category to discover new content.",
         },
         {
-          title: "Suggesting Edits",
+          title: "Tags",
           description:
-            'Found a typo or missing tag? Click "Suggest Edit" on any post to propose changes. Another community member will review and approve your suggestion.',
+            'Every post has tags from an automatic tagger that looks at all of its images (the same kind of tags as booru sites). Tags with a solid outline were confirmed by a person; dashed ones are the tagger\'s guesses. The most distinctive tags are shown first; "show all" lists the rest.',
         },
         {
-          title: "Reviewing Edits",
+          title: "Fixing a post",
           description:
-            "Visit the Review Edits page to see pending suggestions from other users. Help keep the database accurate by approving good edits!",
+            'Open a post with "Review" or "Edit" and change its characters, series or tags: changes apply right away. You can fix just one thing, or press "Looks right" to say you checked the whole post. Reviewed posts only show the tags a person confirmed.',
+        },
+        {
+          title: "Review",
+          description:
+            "The Review page shows one post at a time that nobody has checked yet. Confirm what the tagger got right, remove what it got wrong, add what is missing, and move on.",
         },
       ],
     },
@@ -176,25 +181,11 @@ export const siteContent = {
       text: "If you have any questions, suggestions, or run into any issues, feel free to contact colblitz on Discord.",
     },
 
-    // Leaderboard section
-    leaderboard: {
-      topContributors: {
-        heading: "Top Contributors (Edits Made)",
-        emptyState: "No edit suggestions yet. Be the first!",
-        editLabel: "edit",
-        editsLabel: "edits",
-      },
-      topReviewers: {
-        heading: "Top Reviewers (Edits Reviewed)",
-        emptyState: "No edit approvals yet. Start reviewing!",
-        approvalLabel: "approval",
-        approvalsLabel: "approvals",
-      },
-      stats: {
-        heading: "Community Stats",
-        totalSuggested: "Total Edits Made",
-        totalApproved: "Total Edits Reviewed",
-      },
+    // Review progress section
+    progress: {
+      heading: "Review Progress",
+      text: "A post counts as reviewed when a person has checked its tags, characters and series. Reviewed posts show only confirmed tags, so they are the most reliable to search.",
+      button: "Review some posts",
     },
   },
 

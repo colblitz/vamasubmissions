@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import api from "../../services/api";
-import EditSection from "./EditSection";
+import PostReviewPanel from "../posts/PostReviewPanel";
 import { sortThumbnails } from "../../utils/thumbnailSort";
 
 /**
@@ -9,7 +9,6 @@ import { sortThumbnails } from "../../utils/thumbnailSort";
  * @param {boolean} isOpen - Whether modal is open
  * @param {function} onClose - Callback to close modal
  * @param {object} post - Current post object
- * @param {array} pendingEdits - Array of pending edits for current post
  * @param {array} allPosts - Array of all posts in results
  * @param {number} currentIndex - Current post index
  * @param {number} currentPage - Current page number
@@ -23,7 +22,6 @@ export default function PostLightboxModal({
   isOpen,
   onClose,
   post,
-  pendingEdits = [],
   allPosts = [],
   currentIndex,
   currentPage = 1,
@@ -33,7 +31,6 @@ export default function PostLightboxModal({
   onEditSuccess,
   onPageChange,
 }) {
-  const [, setEditSectionOpen] = useState(true);
   const [isLoadingPage, setIsLoadingPage] = useState(false);
   const [thumbnailGridRef, setThumbnailGridRef] = useState(null);
 
@@ -266,16 +263,17 @@ export default function PostLightboxModal({
 
           {/* Edit Section */}
           <div className="bg-white border border-gray-200 rounded-lg overflow-hidden mb-6">
-            <EditSection
-              post={post}
-              pendingEdits={pendingEdits}
-              onClose={() => setEditSectionOpen(false)}
-              onSuccess={(message, editData) => {
-                if (onEditSuccess) {
-                  onEditSuccess(message, editData);
-                }
-              }}
-            />
+            <div className="p-4">
+              <PostReviewPanel
+                key={post.id}
+                post={post}
+                onUpdate={(state) => {
+                  if (onEditSuccess) {
+                    onEditSuccess("Saved", state);
+                  }
+                }}
+              />
+            </div>
           </div>
 
           {/* Navigation Buttons */}

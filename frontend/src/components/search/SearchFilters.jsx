@@ -318,6 +318,28 @@ export default function SearchFilters({
           </div>
         </div>
 
+        {/* Review status */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Review status
+          </label>
+          <select
+            value={searchParams.reviewed || ""}
+            onChange={(e) =>
+              onSearchParamsChange({
+                ...searchParams,
+                reviewed: e.target.value,
+                page: 1,
+              })
+            }
+            className="w-full md:w-64 px-3 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white min-h-[44px]"
+          >
+            <option value="">All posts</option>
+            <option value="true">Reviewed by a person</option>
+            <option value="false">Not reviewed yet</option>
+          </select>
+        </div>
+
         {/* Tags - Side by Side */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">

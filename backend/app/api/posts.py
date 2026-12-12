@@ -319,6 +319,7 @@ async def autocomplete_series(
 async def autocomplete_tags(
     q: str = Query(..., min_length=1, description="Search query"),
     limit: int = Query(10, ge=1, le=100, description="Max results"),
+    all_tags: bool = Query(False, description="Also tags no post has yet (to add a tag to a post)"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -328,13 +329,14 @@ async def autocomplete_tags(
     Args:
         q: Search query
         limit: Max results
+        all_tags: Include tags that no post has yet
         current_user: Current authenticated user
         db: Database session
 
     Returns:
         List of tags
     """
-    return post_service.get_autocomplete_tags(db, q, limit)
+    return post_service.get_autocomplete_tags(db, q, limit, all_tags)
 
 
 @router.get("/browse/months")

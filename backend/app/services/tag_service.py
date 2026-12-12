@@ -103,8 +103,9 @@ def create_custom_tag(db: Session, label: str) -> BooruTag:
     return tag
 
 
-def autocomplete(db: Session, query: str, limit: int = 10) -> List[str]:
-    """Tag labels containing the text, prefix matches and common tags first."""
+def autocomplete(db: Session, query: str, limit: int = 10, include_unused: bool = False) -> List[str]:
+    """Tag labels containing the text, prefix matches and common tags first.
+    include_unused: also tags no post has yet (for adding a tag to a post)."""
     key = tag_key(query)
     if not key:
         return []
@@ -114,13 +115,18 @@ def autocomplete(db: Session, query: str, limit: int = 10) -> List[str]:
             """
             SELECT REPLACE(name, '_', ' ') AS label
             FROM booru_tags
-            WHERE NOT hidden AND n_posts > 0 AND category IN (0, 100)
+            WHERE NOT hidden AND (n_posts > 0 OR :unused) AND category IN (0, 100)
               AND LOWER(REPLACE(name, '_', ' ')) LIKE :like
             ORDER BY (LOWER(REPLACE(name, '_', ' ')) LIKE :prefix) DESC, n_posts DESC, name
             LIMIT :limit
             """
         ),
-        {"like": like, "prefix": key.replace("%", r"\%").replace("_", r"\_") + "%", "limit": limit},
+        {
+            "like": like,
+            "prefix": key.replace("%", r"\%").replace("_", r"\_") + "%",
+            "limit": limit,
+            "unused": include_unused,
+        },
     ).fetchall()
     return [r[0] for r in rows]
 

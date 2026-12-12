@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import PostCardV2 from "./PostCardV2";
 import PostLightboxModal from "./PostLightboxModal";
-import { useAuth } from "../../hooks/useAuth";
 
 /**
  * SearchResults component - Displays search results with pagination
@@ -36,7 +35,6 @@ export default function SearchResults({
   });
   const [localResults, setLocalResults] = useState(results);
   const totalPages = Math.ceil(total / pagination.limit);
-  const { isAdmin } = useAuth();
 
   // Track pending navigation after page change
   const pendingNavigationRef = useRef(null);
@@ -93,72 +91,28 @@ export default function SearchResults({
     await onPageChange(newPage);
   };
 
-  // Handle edit success by updating local state
-  const handleLocalEditSuccess = (message, editData) => {
-    if (editData) {
-      setLocalResults((prevResults) => {
-        // Find the post by post_id from editData or use modalState.postIndex
-        let postIndex = modalState.postIndex;
-
-        // If we don't have a modal index, find the post by post_id
-        if (postIndex === null && editData.post_id) {
-          postIndex = prevResults.findIndex(
-            (p) => p.post_id === editData.post_id,
-          );
-        }
-
-        if (postIndex !== null && postIndex >= 0) {
-          const post = prevResults[postIndex];
-
-          // If user is admin, apply the edit directly to the post fields
-          // Otherwise, add to pending_edits
-          let updatedPost;
-          if (isAdmin()) {
-            // Admin: Apply edit immediately to actual post fields
-            const fieldName = editData.field_name;
-            const action = editData.action;
-            const value = editData.value;
-
-            if (action === "ADD") {
-              // Add value to the field array if not already present
-              updatedPost = {
-                ...post,
-                [fieldName]: post[fieldName]?.includes(value)
-                  ? post[fieldName]
-                  : [...(post[fieldName] || []), value],
-              };
-            } else if (action === "DELETE") {
-              // Remove value from the field array
-              updatedPost = {
-                ...post,
-                [fieldName]: (post[fieldName] || []).filter((v) => v !== value),
-              };
-            }
-          } else {
-            // Non-admin: Add to pending_edits
-            updatedPost = {
-              ...post,
-              pending_edits: [...(post.pending_edits || []), editData],
-            };
-          }
-
-          // Create a completely new array with the updated post object
-          return prevResults.map((p, idx) => {
-            if (idx === postIndex) {
-              return updatedPost;
-            }
-            return p;
-          });
-        }
-
-        return prevResults;
-      });
+  // A change was saved on the server: patch the post in the list with its new state
+  const handleLocalEditSuccess = (message, state) => {
+    if (state) {
+      setLocalResults((prev) =>
+        prev.map((p) =>
+          p.id === state.id
+            ? {
+                ...p,
+                characters: state.characters,
+                series: state.series,
+                tags: state.tags,
+                tag_items: state.tag_items,
+                tag_total: state.tag_total,
+                reviewed: state.reviewed,
+                reviewed_at: state.reviewed_at,
+              }
+            : p,
+        ),
+      );
     }
-
-    // Still call the parent callback for any other side effects (like showing a toast)
-    // but don't trigger a full reload
     if (onEditSuccess) {
-      onEditSuccess(message, false); // Pass false to indicate no reload needed
+      onEditSuccess(message, false); // no reload needed
     }
   };
 
@@ -275,11 +229,10 @@ export default function SearchResults({
 
       {/* Results Grid - responsive columns that fill width */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {results.map((post, index) => (
+        {localResults.map((post, index) => (
           <PostCardV2
             key={post.post_id}
             post={post}
-            pendingEdits={post.pending_edits || []}
             onEditSuccess={handleLocalEditSuccess}
             onThumbnailClick={() => handleThumbnailClick(index)}
           />
@@ -379,7 +332,6 @@ export default function SearchResults({
           isOpen={modalState.isOpen}
           onClose={handleModalClose}
           post={localResults[modalState.postIndex]}
-          pendingEdits={localResults[modalState.postIndex]?.pending_edits || []}
           allPosts={localResults}
           currentIndex={modalState.postIndex}
           onNavigate={handleModalNavigate}

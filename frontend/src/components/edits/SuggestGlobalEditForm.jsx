@@ -3,10 +3,10 @@ import api from "../../services/api";
 import { normalizeText } from "../../utils/validation";
 
 export default function SuggestGlobalEditForm({ onSuccess }) {
-  const [conditionField, setConditionField] = useState("tags");
+  const [conditionField, setConditionField] = useState("characters");
   const [pattern, setPattern] = useState("");
   const [action, setAction] = useState("ADD");
-  const [actionField, setActionField] = useState("tags");
+  const [actionField, setActionField] = useState("characters");
   const [actionValue, setActionValue] = useState("");
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -151,7 +151,6 @@ export default function SuggestGlobalEditForm({ onSuccess }) {
             >
               <option value="characters">Characters</option>
               <option value="series">Series</option>
-              <option value="tags">Tags</option>
             </select>
             <p className="text-xs text-gray-500 mt-1">
               Which field to match the pattern on
@@ -233,7 +232,6 @@ export default function SuggestGlobalEditForm({ onSuccess }) {
               >
                 <option value="characters">Characters</option>
                 <option value="series">Series</option>
-                <option value="tags">Tags</option>
               </select>
               <p className="text-xs text-gray-500 mt-1">
                 Which field to{" "}

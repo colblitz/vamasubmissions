@@ -20,7 +20,7 @@ from app.models.post import Post
 from app.models.user import User
 from app.schemas.post import Post as PostSchema
 from app.schemas.post import PostUpdate
-from app.services import user_service
+from app.services import tag_service, user_service
 from app.utils.validation import normalize_array_field, normalize_text
 
 router = APIRouter()
@@ -114,7 +114,17 @@ async def update_pending_post(
     if update_data.series is not None:
         post.series = normalize_array_field(update_data.series)
     if update_data.tags is not None:
-        post.tags = normalize_array_field(update_data.tags)
+        # Tags live in post_tags now: apply the difference as confirmed / rejected tags
+        wanted = normalize_array_field(update_data.tags)
+        have = {t.lower() for t in (post.tags or [])}
+        want = {t.lower() for t in wanted}
+        tag_service.apply_changes(
+            db,
+            post,
+            current_user,
+            tags_add=[t for t in wanted if t.lower() not in have],
+            tags_remove=[t for t in (post.tags or []) if t.lower() not in want],
+        )
     if update_data.title is not None:
         post.title = normalize_text(update_data.title)
 

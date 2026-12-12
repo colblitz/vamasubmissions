@@ -21,6 +21,7 @@ export default function SearchPage() {
     noCharacters: false,
     noSeries: false,
     noTags: false,
+    reviewed: "",
     dateFrom: null,
     dateTo: null,
     page: 1,
@@ -236,6 +237,9 @@ export default function SearchPage() {
       if (searchParams.noTags) {
         params.no_tags = true;
       }
+      if (searchParams.reviewed) {
+        params.reviewed = searchParams.reviewed === "true";
+      }
       if (searchParams.dateFrom) {
         params.date_from = searchParams.dateFrom;
       }
@@ -270,6 +274,7 @@ export default function SearchPage() {
       searchParams.noCharacters ||
       searchParams.noSeries ||
       searchParams.noTags ||
+      searchParams.reviewed ||
       searchParams.dateFrom ||
       searchParams.dateTo
     ) {
@@ -286,6 +291,7 @@ export default function SearchPage() {
     searchParams.noCharacters,
     searchParams.noSeries,
     searchParams.noTags,
+    searchParams.reviewed,
     searchParams.dateFrom,
     searchParams.dateTo,
     searchParams.sortBy,
@@ -308,6 +314,7 @@ export default function SearchPage() {
       noCharacters: false,
       noSeries: false,
       noTags: false,
+      reviewed: "",
       dateFrom: null,
       dateTo: null,
       page: 1,
