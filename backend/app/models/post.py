@@ -1,6 +1,6 @@
 """Post model for VAMA's existing Patreon posts."""
 
-from sqlalchemy import ARRAY, Column, DateTime, Integer, String, Text, func
+from sqlalchemy import ARRAY, Column, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -25,6 +25,10 @@ class Post(Base):
     # Post import status
     status = Column(String(20), nullable=False, default="published", index=True)
 
+    # A person has looked at the post's tags, characters and series
+    reviewed_at = Column(DateTime, nullable=True, index=True)
+    reviewed_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -44,6 +48,11 @@ class Post(Base):
     def has_multiple_characters(self) -> bool:
         """Check if post has multiple characters (for yuri/lesbian tagging)."""
         return self.character_count >= 2
+
+    @property
+    def reviewed(self) -> bool:
+        """Check if a person has reviewed this post."""
+        return self.reviewed_at is not None
 
     @property
     def is_pending(self) -> bool:

@@ -1,5 +1,6 @@
 """SQLAlchemy models."""
 
+from app.models.booru_tag import BooruTag, PostReview, PostTag
 from app.models.community_request import CommunityRequest
 from app.models.credit import CreditTransaction
 from app.models.edit_history import EditHistory
@@ -28,4 +29,7 @@ __all__ = [
     "CommunityRequest",
     "PostEdit",
     "EditHistory",
+    "BooruTag",
+    "PostTag",
+    "PostReview",
 ]
