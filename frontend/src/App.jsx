@@ -14,7 +14,6 @@ import ReviewPage from "./pages/ReviewPage";
 import AboutPage from "./pages/AboutPage";
 
 // Admin pages
-import ImportPostsPage from "./pages/admin/ImportPostsPage";
 import AliasesPage from "./pages/admin/AliasesPage";
 import StatsPage from "./pages/admin/StatsPage";
 import ActivityPage from "./pages/admin/ActivityPage";
@@ -91,14 +90,6 @@ function App() {
             />
 
             {/* Admin routes */}
-            <Route
-              path="/admin/import"
-              element={
-                <ProtectedRoute requireAdmin>
-                  <ImportPostsPage />
-                </ProtectedRoute>
-              }
-            />
             <Route
               path="/admin/aliases"
               element={

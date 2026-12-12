@@ -88,16 +88,6 @@ export default function Header() {
                   {isAdmin() && (
                     <>
                       <Link
-                        to="/admin/import"
-                        className={`hover:text-yellow-400 transition-colors px-4 py-3 min-h-[44px] flex items-center ${
-                          location.pathname === "/admin/import"
-                            ? "text-yellow-400 bg-gray-700 rounded"
-                            : ""
-                        }`}
-                      >
-                        Import Posts
-                      </Link>
-                      <Link
                         to="/admin/aliases"
                         className={`hover:text-yellow-400 transition-colors px-4 py-3 min-h-[44px] flex items-center ${
                           location.pathname === "/admin/aliases"
@@ -262,17 +252,6 @@ export default function Header() {
                       </Link>
                       {isAdmin() && (
                         <>
-                          <Link
-                            to="/admin/import"
-                            className={`px-6 py-3 hover:bg-gray-700 hover:text-yellow-400 transition-colors min-h-[44px] flex items-center ${
-                              location.pathname === "/admin/import"
-                                ? "bg-gray-700 text-yellow-400 border-l-4 border-yellow-400"
-                                : ""
-                            }`}
-                            onClick={closeMobileMenu}
-                          >
-                            Import Posts
-                          </Link>
                           <Link
                             to="/admin/aliases"
                             className={`px-6 py-3 hover:bg-gray-700 hover:text-yellow-400 transition-colors min-h-[44px] flex items-center ${

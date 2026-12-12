@@ -1,5 +1,7 @@
 # VAMA Scripts
 
+> **Superseded (2026-12):** new posts, their thumbnails, tags and names now come from the patreon-vault project (`scripts/sync_prod.sh` there, loaded by `backend/scripts/load_tags.py`; see `docs/TAGS.md`). The import scripts below are kept for reference.
+
 ## Import Posts Script
 
 Script to import new VAMA posts from local machine to production server.
