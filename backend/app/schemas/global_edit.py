@@ -16,7 +16,7 @@ class GlobalEditPreviewRequest(BaseModel):
     Only requires field_name and pattern to show which posts match.
     """
 
-    field_name: str = Field(..., pattern="^(characters|series|tags)$")
+    field_name: str = Field(..., pattern="^(characters|series)$")
     pattern: str = Field(..., min_length=1, max_length=255)
 
     @field_validator("pattern")
@@ -50,10 +50,10 @@ class GlobalEditSuggestionCreate(BaseModel):
         }
     """
 
-    condition_field: str = Field(..., pattern="^(characters|series|tags)$")
+    condition_field: str = Field(..., pattern="^(characters|series)$")
     pattern: str = Field(..., min_length=1, max_length=255)
     action: str = Field(..., pattern="^(ADD|DELETE|REPLACE)$")
-    action_field: str = Field(..., pattern="^(characters|series|tags)$")
+    action_field: str = Field(..., pattern="^(characters|series)$")
     action_value: Optional[str] = Field(None, max_length=255)
 
     @field_validator("pattern", "action_value")

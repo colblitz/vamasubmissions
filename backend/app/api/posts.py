@@ -40,6 +40,9 @@ async def search_posts(
     no_tags: Optional[bool] = Query(None, description="Filter for posts without any tags"),
     date_from: Optional[str] = Query(None, description="Filter posts from this date (YYYY-MM-DD)"),
     date_to: Optional[str] = Query(None, description="Filter posts up to this date (YYYY-MM-DD)"),
+    reviewed: Optional[bool] = Query(
+        None, description="true = only reviewed posts, false = only posts nobody has reviewed yet"
+    ),
     page: int = Query(1, ge=1, description="Page number"),
     limit: int = Query(20, ge=1, le=100, description="Results per page"),
     sort_by: str = Query("date", description="Sort field (date)"),
@@ -103,6 +106,7 @@ async def search_posts(
         no_tags=no_tags,
         date_from=date_from,
         date_to=date_to,
+        reviewed=reviewed,
         page=page,
         limit=limit,
         sort_by=sort_by,
@@ -132,6 +136,8 @@ async def search_posts(
         filters.append("no_series=True")
     if no_tags:
         filters.append("no_tags=True")
+    if reviewed is not None:
+        filters.append(f"reviewed={reviewed}")
 
     filter_str = ", ".join(filters) if filters else "no filters"
     total_pages = (result.total + limit - 1) // limit
@@ -187,6 +193,10 @@ async def get_post(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Post not found",
         )
+
+    from app.services import tag_service
+
+    tag_service.attach_tag_items(db, [post])
 
     # Log post view
     import logging

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.post import Post
 from app.schemas.post import PostCreate, PostSearchResult, PostUpdate
-from app.services import alias_service
+from app.services import alias_service, tag_service
 from app.utils.thumbnail_sort import sort_thumbnails
 
 
@@ -96,6 +96,7 @@ def search_posts(
     no_tags: Optional[bool] = None,
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
+    reviewed: Optional[bool] = None,
     page: int = 1,
     limit: int = 20,
     sort_by: str = "date",
@@ -120,9 +121,10 @@ def search_posts(
         no_tags: Filter for posts without any tags (tags = '{}' OR tags IS NULL)
         date_from: Filter posts from this date (YYYY-MM-DD)
         date_to: Filter posts up to this date (YYYY-MM-DD)
+        reviewed: True = only reviewed posts, False = only posts nobody has reviewed yet
         page: Page number (1-indexed)
         limit: Results per page
-        current_user_id: Optional current user ID for pending edits
+        current_user_id: Current user ID (for logging)
 
     Returns:
         Search results with pagination
@@ -181,7 +183,9 @@ def search_posts(
                     "EXISTS (SELECT 1 FROM unnest(series) AS s WHERE LOWER(s) LIKE :search)"
                 ).bindparams(search=search_term),
                 text(
-                    "EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE LOWER(t) LIKE :search)"
+                    "EXISTS (SELECT 1 FROM post_tags pt JOIN booru_tags bt ON bt.id = pt.tag_id "
+                    "WHERE pt.post_id = posts.id AND pt.state = 'c' "
+                    "AND LOWER(REPLACE(bt.name, '_', ' ')) LIKE :search)"
                 ).bindparams(search=search_term),
             )
         )
@@ -205,13 +209,17 @@ def search_posts(
             ).params(ser=search_series)
 
     if tags:
-        # Filter by multiple tags (must have ALL specified tags)
-        # Use LIKE for partial/substring matching
-        for tag in tags:
-            search_tag = f"%{tag.lower()}%"
+        # Filter by multiple tags (must have ALL of them): the exact tag if there is one, else
+        # any tag containing the text. A post has a tag when it is confirmed, or a likely model
+        # tag on a post nobody has reviewed yet (post_tags.active).
+        for i, tag in enumerate(tags):
+            ids = tag_service.find_tag_ids(db, tag)
             q = q.filter(
-                text("EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE LOWER(t) LIKE :tag)")
-            ).params(tag=search_tag)
+                text(
+                    "EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id = posts.id "
+                    f"AND pt.active AND pt.tag_id = ANY(:ids_in_{i}))"
+                ).bindparams(**{f"ids_in_{i}": ids or [-1]})
+            )
 
     if no_characters:
         # Filter for posts without any characters (empty array or NULL)
@@ -222,8 +230,17 @@ def search_posts(
         q = q.filter(or_(Post.series == [], Post.series is None))
 
     if no_tags:
-        # Filter for posts without any tags (empty array or NULL)
-        q = q.filter(or_(Post.tags == [], Post.tags is None))
+        # Posts without any tag a person has confirmed
+        q = q.filter(
+            text(
+                "NOT EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id = posts.id AND pt.state = 'c')"
+            )
+        )
+
+    if reviewed is True:
+        q = q.filter(Post.reviewed_at.isnot(None))
+    elif reviewed is False:
+        q = q.filter(Post.reviewed_at.is_(None))
 
     # Exclude filters - posts must NOT contain ANY of the excluded values
     if exclude_characters:
@@ -245,12 +262,15 @@ def search_posts(
             )
 
     if exclude_tags:
-        for tag in exclude_tags:
-            search_tag = f"%{tag.lower()}%"
+        for i, tag in enumerate(exclude_tags):
+            ids = tag_service.find_tag_ids(db, tag)
+            if not ids:
+                continue
             q = q.filter(
                 text(
-                    "NOT EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE LOWER(t) LIKE :tag)"
-                ).bindparams(tag=search_tag)
+                    "NOT EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id = posts.id "
+                    f"AND pt.active AND pt.tag_id = ANY(:ids_ex_{i}))"
+                ).bindparams(**{f"ids_ex_{i}": ids})
             )
 
     # Date range filtering
@@ -314,20 +334,10 @@ def search_posts(
         if post.thumbnail_urls:
             post.thumbnail_urls = sort_thumbnails(post.thumbnail_urls)
 
-    # Fetch pending edits for all posts in batch if user is authenticated
-    if current_user_id and posts:
-        from app.services import edit_service
-
-        post_ids = [post.id for post in posts]
-        pending_edits_map = edit_service.get_pending_edits_for_posts(db, post_ids, current_user_id)
-
-        # Attach pending edits to each post
-        for post in posts:
-            post.pending_edits = pending_edits_map.get(post.id, [])
-    else:
-        # Set empty pending_edits for unauthenticated users
-        for post in posts:
-            post.pending_edits = []
+    # Tags shown on the cards (confirmed first, then the most distinctive model tags)
+    tag_service.attach_tag_items(db, posts)
+    for post in posts:
+        post.pending_edits = []
 
     # Calculate total pages
     total_pages = (total + limit - 1) // limit if total > 0 else 0
@@ -435,8 +445,7 @@ def get_autocomplete_tags(
     limit: int = 10,
 ) -> List[str]:
     """
-    Get tag autocomplete suggestions.
-    Only includes tags from published posts.
+    Get tag autocomplete suggestions (booru and custom tags, common ones first).
 
     Args:
         db: Database session
@@ -444,32 +453,12 @@ def get_autocomplete_tags(
         limit: Max results
 
     Returns:
-        List of tags
+        List of tag labels
     """
-    # Resolve alias first
     resolved_query = alias_service.AliasCache.resolve_alias(db, "tags", query)
-    # If resolved to something different, search for that instead
     if resolved_query.lower() != query.lower():
         query = resolved_query
-
-    search_term = f"%{query.lower()}%"
-
-    results = db.execute(
-        text("""
-        SELECT DISTINCT tag
-        FROM (
-            SELECT unnest(tags) as tag
-            FROM posts
-            WHERE status = 'published'
-        ) AS tag_list
-        WHERE LOWER(tag) LIKE :search_term
-        ORDER BY tag
-        LIMIT :limit
-        """),
-        {"search_term": search_term, "limit": limit},
-    ).fetchall()
-
-    return [row[0] for row in results]
+    return tag_service.autocomplete(db, query, limit)
 
 
 def get_character_series_map(
@@ -580,6 +569,9 @@ def get_browse_data(
 
     field = field_map[field_type]
 
+    if field_type == "tags":
+        return _browse_tags(db, page, limit, sort_by, starts_with)
+
     # Determine ORDER BY clause based on sort_by parameter
     if sort_by == "alpha":
         order_clause = "ORDER BY name ASC"
@@ -662,6 +654,35 @@ def get_browse_data(
     }
 
 
+def _browse_tags(
+    db: Session, page: int, limit: int, sort_by: str, starts_with: Optional[str]
+) -> dict:
+    """Browse tags: label and the number of posts that have it."""
+    where = "WHERE NOT hidden AND n_posts > 0 AND category IN (0, 100)"
+    label = "REPLACE(name, '_', ' ')"
+    order = f"ORDER BY {label} ASC" if sort_by == "alpha" else f"ORDER BY n_posts DESC, {label} ASC"
+    offset = (page - 1) * limit
+    if starts_with and sort_by == "alpha":
+        before = db.execute(
+            text(f"SELECT COUNT(*) FROM booru_tags {where} AND UPPER(SUBSTRING({label}, 1, 1)) < :letter"),
+            {"letter": starts_with.upper()},
+        ).scalar()
+        offset = int(before or 0)
+        page = (offset // limit) + 1
+    rows = db.execute(
+        text(f"SELECT {label}, n_posts FROM booru_tags {where} {order} LIMIT :limit OFFSET :offset"),
+        {"limit": limit, "offset": offset},
+    ).fetchall()
+    total = int(db.execute(text(f"SELECT COUNT(*) FROM booru_tags {where}")).scalar() or 0)
+    return {
+        "items": [{"name": r[0], "count": r[1]} for r in rows],
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "total_pages": (total + limit - 1) // limit if total > 0 else 0,
+    }
+
+
 def get_no_items_count(db: Session, field_type: str) -> dict:
     """
     Get count of posts with no items in the specified field.
@@ -687,6 +708,15 @@ def get_no_items_count(db: Session, field_type: str) -> dict:
         )
 
     field = field_map[field_type]
+
+    if field_type == "tags":
+        count = db.execute(
+            text(
+                "SELECT COUNT(*) FROM posts WHERE status = 'published' AND NOT EXISTS "
+                "(SELECT 1 FROM post_tags pt WHERE pt.post_id = posts.id AND pt.active)"
+            )
+        ).scalar()
+        return {"count": int(count or 0)}
 
     # Count posts where the field is an empty array or NULL
     count_result = db.execute(

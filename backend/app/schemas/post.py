@@ -15,6 +15,13 @@ class PostStatus(str, Enum):
     SKIPPED = "skipped"  # For non-character posts (announcements, etc.)
 
 
+class TagItem(BaseModel):
+    """A tag as shown on a post card: confirmed by a person, or suggested by the model."""
+
+    label: str
+    state: str  # "confirmed" | "suggested"
+
+
 class PostBase(BaseModel):
     """Base post schema."""
 
@@ -75,6 +82,10 @@ class Post(PostBase):
     character_count: int
     has_multiple_characters: bool
     pending_edits: List[Dict[str, Any]] = Field(default_factory=list)
+    tag_items: List[TagItem] = Field(default_factory=list)
+    tag_total: int = 0
+    reviewed: bool = False
+    reviewed_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -98,6 +109,9 @@ class PostSearchItem(BaseModel):
     timestamp: datetime
     patreon_url: str
     pending_edits: List[Dict[str, Any]] = Field(default_factory=list)
+    tag_items: List[TagItem] = Field(default_factory=list)
+    tag_total: int = 0
+    reviewed_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
