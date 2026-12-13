@@ -101,14 +101,8 @@ frontend/
 │   ├── pages/
 │   │   ├── LoginPage.jsx               # Login with mock user selection
 │   │   ├── CallbackPage.jsx            # OAuth callback handler
-│   │   ├── DashboardPage.jsx           # User dashboard
-│   │   ├── SubmitPage.jsx              # Submission form
-│   │   ├── QueuePage.jsx               # Queue views
 │   │   ├── SearchPage.jsx              # Search completed requests
-│   │   ├── SubmissionDetailPage.jsx    # View submission
-│   │   ├── SubmissionEditPage.jsx      # Edit submission
-│   │   └── admin/
-│   │       └── AdminDashboardPage.jsx  # Admin dashboard
+│   │   └── admin/                      # AliasesPage, ActivityPage, StatsPage
 │   │
 │   ├── services/
 │   │   ├── api.js                      # API client (axios)

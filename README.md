@@ -1,12 +1,11 @@
-# VAMA Community Post Search & Request Tracker
+# VAMA Community Post Search
 
-A community-driven web application for VAMA's Patreon subscribers to search existing posts, track community requests, and collaboratively improve post metadata.
+A community-driven web application for VAMA's Patreon subscribers to search existing posts and collaboratively improve post metadata.
 
 ## Current Status: Phase 1 + Post Import System COMPLETE ✅
 
 ### Active Features
 - **Post Search** - Browse and search 2691+ VAMA posts by character, series, tags, or title
-- **Community Request Queue** - Unofficial tracking of community requests (FIFO)
 - **Collaborative Editing** - Community-approved metadata improvements with audit trail
 - **Admin Post Import** - Full workflow for importing, tagging, and publishing new Patreon posts
 - **Patreon OAuth** - Subscriber-only access with tier detection
@@ -327,7 +326,6 @@ vamasubmissions/
 │   │   │   ├── auth.py     # Patreon OAuth, login/logout
 │   │   │   ├── users.py    # User endpoints
 │   │   │   ├── posts.py    # Post search & autocomplete
-│   │   │   ├── community_requests.py  # Request queue
 │   │   │   ├── edits.py    # Edit suggestions
 │   │   │   └── admin.py    # Admin endpoints (import posts)
 │   │   ├── core/           # Core utilities
@@ -348,7 +346,6 @@ vamasubmissions/
 │   │   ├── components/     # Reusable components
 │   │   ├── pages/          # Page components
 │   │   │   ├── SearchPage.jsx
-│   │   │   ├── CommunityRequestsPage.jsx
 │   │   │   ├── ReviewEditsPage.jsx
 │   │   │   └── admin/ImportPostsPage.jsx
 │   │   ├── services/       # API client

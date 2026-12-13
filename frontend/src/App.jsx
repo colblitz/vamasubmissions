@@ -7,9 +7,7 @@ import Layout from "./components/layout/Layout";
 import LoginPage from "./pages/LoginPage";
 import CallbackPage from "./pages/CallbackPage";
 
-// Phase 1: Community Features
 import SearchPage from "./pages/SearchPage";
-import CommunityRequestsPage from "./pages/CommunityRequestsPage";
 import ReviewPage from "./pages/ReviewPage";
 import PostPage from "./pages/PostPage";
 import AboutPage from "./pages/AboutPage";
@@ -18,12 +16,6 @@ import AboutPage from "./pages/AboutPage";
 import AliasesPage from "./pages/admin/AliasesPage";
 import StatsPage from "./pages/admin/StatsPage";
 import ActivityPage from "./pages/admin/ActivityPage";
-
-// Legacy pages (hidden but preserved)
-// import DashboardPageV2 from './pages/DashboardPageV2';
-// import RequestsPage from './pages/RequestsPage';
-// import VotesPage from './pages/VotesPage';
-// import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 
 // Smart redirect - everyone goes to search
 function HomeRedirect() {
@@ -55,15 +47,6 @@ function App() {
               element={
                 <ProtectedRoute>
                   <SearchPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/requests"
-              element={
-                <ProtectedRoute requirePatron>
-                  <CommunityRequestsPage />
                 </ProtectedRoute>
               }
             />
@@ -120,11 +103,6 @@ function App() {
                 </ProtectedRoute>
               }
             />
-
-            {/* Legacy routes - commented out but preserved */}
-            {/* <Route path="/dashboard" element={<ProtectedRoute><DashboardPageV2 /></ProtectedRoute>} /> */}
-            {/* <Route path="/votes" element={<ProtectedRoute><VotesPage /></ProtectedRoute>} /> */}
-            {/* <Route path="/admin" element={<ProtectedRoute requireAdmin><AdminDashboardPage /></ProtectedRoute>} /> */}
           </Route>
 
           {/* 404 */}

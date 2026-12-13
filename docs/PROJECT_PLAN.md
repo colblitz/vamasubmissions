@@ -389,12 +389,10 @@ gallery-dl/patreon/carza/
 - Services: user, credit, submission, vote, session, config
 - API routes: submissions, queue (paid/free), voting
 
-### Frontend (Implemented, Hidden)
-- Dashboard page
-- Submit page
-- Queue page
-- Submission detail/edit pages
-- Admin dashboard (legacy)
+### Frontend
+The legacy pages (dashboard, submit, queue, votes, submission detail/edit, admin dashboard) and the community
+requests page were deleted from the frontend in December 2026 (migration 028 dropped `community_requests`); the
+backend routes for submissions, queue and voting remain.
 
 ### Business Rules (Future)
 - **Tiers**: Free (1 pending), $5 (1 credit/month), $10 (2/month), $20 (4/month)
