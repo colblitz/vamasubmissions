@@ -153,15 +153,15 @@ export default function BrowseTab({ onSelectItem }) {
   return (
     <div className="space-y-3">
       {/* Sub-tabs and Sort Dropdown */}
-      <div className="flex justify-between items-center border-b border-gray-200 -mt-2">
-        <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center border-b border-gray-200 -mt-2">
+        <div className="flex gap-1 sm:gap-2 overflow-x-auto">
           <button
             onClick={() => {
               setActiveSubTab("characters");
               setPagination((prev) => ({ ...prev, page: 1 }));
               if (sortBy === "date") setSortBy("count");
             }}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`px-3 sm:px-4 py-2 font-medium whitespace-nowrap transition-colors ${
               activeSubTab === "characters"
                 ? "text-blue-600 border-b-2 border-blue-600"
                 : "text-gray-600 hover:text-gray-900"
@@ -175,7 +175,7 @@ export default function BrowseTab({ onSelectItem }) {
               setPagination((prev) => ({ ...prev, page: 1 }));
               if (sortBy === "date") setSortBy("count");
             }}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`px-3 sm:px-4 py-2 font-medium whitespace-nowrap transition-colors ${
               activeSubTab === "series"
                 ? "text-green-600 border-b-2 border-green-600"
                 : "text-gray-600 hover:text-gray-900"
@@ -189,7 +189,7 @@ export default function BrowseTab({ onSelectItem }) {
               setPagination((prev) => ({ ...prev, page: 1 }));
               if (sortBy === "date") setSortBy("count");
             }}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`px-3 sm:px-4 py-2 font-medium whitespace-nowrap transition-colors ${
               activeSubTab === "tags"
                 ? "text-purple-600 border-b-2 border-purple-600"
                 : "text-gray-600 hover:text-gray-900"
@@ -203,7 +203,7 @@ export default function BrowseTab({ onSelectItem }) {
               setPagination((prev) => ({ ...prev, page: 1 }));
               setSortBy("date");
             }}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`px-3 sm:px-4 py-2 font-medium whitespace-nowrap transition-colors ${
               activeSubTab === "months"
                 ? "text-orange-600 border-b-2 border-orange-600"
                 : "text-gray-600 hover:text-gray-900"
@@ -217,7 +217,7 @@ export default function BrowseTab({ onSelectItem }) {
               setPagination((prev) => ({ ...prev, page: 1 }));
               setSortBy("date");
             }}
-            className={`px-4 py-2 font-medium transition-colors ${
+            className={`px-3 sm:px-4 py-2 font-medium whitespace-nowrap transition-colors ${
               activeSubTab === "days"
                 ? "text-pink-600 border-b-2 border-pink-600"
                 : "text-gray-600 hover:text-gray-900"
@@ -229,7 +229,7 @@ export default function BrowseTab({ onSelectItem }) {
 
         {/* Sort Dropdown - Top Right (hidden for date-based browsing) */}
         {activeSubTab !== "months" && activeSubTab !== "days" && (
-          <div className="flex items-center gap-2 pb-2">
+          <div className="flex items-center gap-2 py-2 sm:pb-2 sm:pt-0">
             <label className="text-xs text-gray-600 whitespace-nowrap">
               Sort by:
             </label>
