@@ -164,22 +164,27 @@ await queueAPI.vote(submissionId);
 
 ## Styling
 
-### Tailwind CSS
+### Tailwind CSS 4
 
-The project uses Tailwind CSS with custom utility classes defined in `index.css`:
+Tailwind 4 reads its configuration from `src/index.css` (there is no `tailwind.config.js`). Some v3 utilities are
+gone, for example `bg-opacity-50`: write `bg-black/50`.
 
-```css
-.btn-primary      /* Primary button */
-.btn-secondary    /* Secondary button */
-.btn-danger       /* Danger/delete button */
-.card             /* Card container */
-.input-field      /* Form input */
-.label            /* Form label */
-```
+### Shared components (`src/components/ui`)
 
-### Dark Mode
+Build pages from these instead of repeating class strings:
 
-Dark mode is supported via Tailwind's `dark:` prefix:
+- `Button` (variants primary, success, danger, secondary, outline; `buttonClass()` for links), `Alert`, `Card`,
+  `Spinner`, `Tabs` (real tab roles and arrow keys), `Pagination`, `Input` / `Select` / `Textarea` / `Field`
+- `useConfirm()` (`confirmContext.js`) opens a modal confirmation and returns a promise: use it instead of
+  `window.confirm`. `ConfirmProvider` is mounted in `App.jsx`.
+- `components/common/chips.js` has the character / series chip classes; `Autocomplete` is the only suggestion input.
+- `usePageTitle("Search")` sets the browser tab title on every page.
+
+### Theme
+
+Light, dark or "system" (follows the OS). `utils/theme.js` keeps the choice in `localStorage["theme"]`
+(`?theme=dark|light` applies once); `index.html` sets the class before the first paint; `ThemeToggle` is in the
+header and the mobile menu. Every colour needs a `dark:` partner:
 
 ```jsx
 <div className="bg-white dark:bg-gray-800">
@@ -187,25 +192,15 @@ Dark mode is supported via Tailwind's `dark:` prefix:
 </div>
 ```
 
+The Stats page is dark in both themes on purpose (it sits on its own dark panel).
+
 ## Routes
 
-### Public Routes
-- `/login` - Login page (mock user selection or Patreon OAuth)
-- `/auth/callback` - OAuth callback handler
+Public: `/login`, `/auth/callback`. Everything else needs a login and is inside `Layout`:
 
-### Protected Routes (Require Login)
-- `/` - Redirects to `/dashboard`
-- `/dashboard` - User dashboard
-- `/submit` - Create new submission
-- `/queue` - View queues (paid/free)
-- `/search` - Search completed requests
-- `/submission/:id` - View submission details
-- `/submission/:id/edit` - Edit pending submission
-
-### Admin Routes (Require Admin/Creator Role)
-- `/admin` - Admin dashboard
-- `/admin/submissions` - (TODO) Manage submissions
-- `/admin/users` - (TODO) Manage users
+- `/` redirects to `/search`; `/search` (Search and Browse tabs); `/post/:id` (`?from=` the search it was opened from,
+  `?queue=1` in the review queue); `/review` (jumps to the next unreviewed post); `/about`
+- Admin: `/admin/aliases`, `/admin/activity`; owner only: `/admin/stats`
 
 ## Features
 
