@@ -174,6 +174,15 @@ async def get_post_stats(
     return post_service.get_post_date_range(db)
 
 
+@router.get("/tag-groups")
+async def tag_groups(
+    current_user: User = Depends(get_viewer),
+    db: Session = Depends(get_db),
+):
+    """The semantic tag groups in section order: [{slug, name, tags, posts}] (tags and posts in use)."""
+    return post_service.get_tag_groups(db)
+
+
 @router.get("/{post_id}", response_model=Post)
 async def get_post(
     post_id: int,
@@ -406,6 +415,9 @@ async def browse_posts(
     starts_with: Optional[str] = Query(
         None, max_length=1, description="Filter items starting with this letter (alpha sort only)"
     ),
+    group: Optional[str] = Query(
+        None, max_length=20, description="Tags only: a semantic tag group slug (see /tag-groups)"
+    ),
     current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
@@ -418,13 +430,14 @@ async def browse_posts(
         limit: Results per page
         sort_by: Sort by "count" (default) or "alpha" (alphabetically)
         starts_with: Filter items starting with this letter (only works with alpha sort)
+        group: tags only, a semantic tag group slug
         current_user: Current authenticated user
         db: Session = Depends(get_db)
 
     Returns:
         List of items with their post counts and pagination info
     """
-    return post_service.get_browse_data(db, field_type, page, limit, sort_by, starts_with)
+    return post_service.get_browse_data(db, field_type, page, limit, sort_by, starts_with, group)
 
 
 @router.get("/browse/{field_type}/no-items-count")

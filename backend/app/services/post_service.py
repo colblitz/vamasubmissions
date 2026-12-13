@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.post import Post
 from app.schemas.post import PostCreate, PostSearchResult, PostUpdate
-from app.services import alias_service, tag_service
+from app.services import alias_service, tag_groups, tag_service
 from app.utils.thumbnail_sort import sort_thumbnails
 
 
@@ -538,6 +538,7 @@ def get_browse_data(
     limit: int = 100,
     sort_by: str = "count",
     starts_with: Optional[str] = None,
+    group: Optional[str] = None,
 ) -> dict:
     """
     Get aggregated data for browsing (characters, series, or tags).
@@ -550,6 +551,7 @@ def get_browse_data(
         limit: Results per page
         sort_by: "count" (default) or "alpha" (alphabetically)
         starts_with: Filter items starting with this letter (only for alpha sort)
+        group: tags only: a semantic group slug (tag_groups.SLUGS)
 
     Returns:
         Dict with items list and pagination info
@@ -570,7 +572,7 @@ def get_browse_data(
     field = field_map[field_type]
 
     if field_type == "tags":
-        return _browse_tags(db, page, limit, sort_by, starts_with)
+        return _browse_tags(db, page, limit, sort_by, starts_with, group)
 
     # Determine ORDER BY clause based on sort_by parameter
     if sort_by == "alpha":
@@ -655,25 +657,39 @@ def get_browse_data(
 
 
 def _browse_tags(
-    db: Session, page: int, limit: int, sort_by: str, starts_with: Optional[str]
+    db: Session,
+    page: int,
+    limit: int,
+    sort_by: str,
+    starts_with: Optional[str],
+    group: Optional[str] = None,
 ) -> dict:
-    """Browse tags: label and the number of posts that have it."""
+    """Browse tags: label and the number of posts that have it. group: only tags of that semantic group."""
     where = "WHERE NOT hidden AND n_posts > 0 AND category IN (0, 100)"
+    params = {}
+    if group:
+        if group not in tag_groups.SLUGS:
+            raise HTTPException(status_code=400, detail="Unknown tag group")
+        if group == "other":
+            where += " AND (group_slug IS NULL OR group_slug = 'other')"
+        else:
+            where += " AND group_slug = :group"
+            params["group"] = group
     label = "REPLACE(name, '_', ' ')"
     order = f"ORDER BY {label} ASC" if sort_by == "alpha" else f"ORDER BY n_posts DESC, {label} ASC"
     offset = (page - 1) * limit
     if starts_with and sort_by == "alpha":
         before = db.execute(
             text(f"SELECT COUNT(*) FROM booru_tags {where} AND UPPER(SUBSTRING({label}, 1, 1)) < :letter"),
-            {"letter": starts_with.upper()},
+            {**params, "letter": starts_with.upper()},
         ).scalar()
         offset = int(before or 0)
         page = (offset // limit) + 1
     rows = db.execute(
         text(f"SELECT {label}, n_posts FROM booru_tags {where} {order} LIMIT :limit OFFSET :offset"),
-        {"limit": limit, "offset": offset},
+        {**params, "limit": limit, "offset": offset},
     ).fetchall()
-    total = int(db.execute(text(f"SELECT COUNT(*) FROM booru_tags {where}")).scalar() or 0)
+    total = int(db.execute(text(f"SELECT COUNT(*) FROM booru_tags {where}"), params).scalar() or 0)
     return {
         "items": [{"name": r[0], "count": r[1]} for r in rows],
         "total": total,
@@ -681,6 +697,22 @@ def _browse_tags(
         "limit": limit,
         "total_pages": (total + limit - 1) // limit if total > 0 else 0,
     }
+
+
+def get_tag_groups(db: Session) -> list:
+    """Every semantic group with the number of tags in use and the number of posts that have one."""
+    rows = db.execute(
+        text(
+            "SELECT COALESCE(t.group_slug, 'other'), COUNT(DISTINCT t.id), COUNT(DISTINCT pt.post_id) "
+            "FROM booru_tags t JOIN post_tags pt ON pt.tag_id = t.id AND pt.active "
+            "WHERE NOT t.hidden AND t.category IN (0, 100) GROUP BY 1"
+        )
+    ).fetchall()
+    found = {r[0]: (r[1], r[2]) for r in rows}
+    return [
+        {"slug": g["slug"], "name": g["name"], "tags": found.get(g["slug"], (0, 0))[0], "posts": found.get(g["slug"], (0, 0))[1]}
+        for g in tag_groups.group_list()
+    ]
 
 
 def get_no_items_count(db: Session, field_type: str) -> dict:

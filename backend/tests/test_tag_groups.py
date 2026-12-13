@@ -87,3 +87,36 @@ def test_tags_endpoint_has_group_and_order(client, patron, db):
     items = t["confirmed"] + t["likely"] + t["possible"] + t["rejected"]
     assert items and all(i["group"] in tag_groups.SLUGS for i in items)
     assert any(i["group"] != "other" for i in items)
+
+
+def test_tag_groups_endpoint(client, patron):
+    r = client.get("/api/posts/tag-groups", headers=patron["headers"])
+    assert r.status_code == 200, r.text
+    groups = r.json()
+    assert [g["slug"] for g in groups] == tag_groups.SLUGS
+    assert sum(g["tags"] for g in groups) > 1000
+    assert all(g["posts"] <= 6000 for g in groups)
+    assert next(g for g in groups if g["slug"] == "hair")["tags"] > 20
+
+
+def test_browse_tags_by_group(client, patron):
+    r = client.get(
+        "/api/posts/browse/tags", params={"group": "hair", "limit": 500}, headers=patron["headers"]
+    )
+    assert r.status_code == 200, r.text
+    data = r.json()
+    names = [i["name"] for i in data["items"]]
+    assert "long hair" in names and "thighhighs" not in names
+    assert data["total"] == len(names)
+    allr = client.get("/api/posts/browse/tags", params={"limit": 1}, headers=patron["headers"]).json()
+    assert 0 < data["total"] < allr["total"]
+    other = client.get("/api/posts/browse/tags", params={"group": "other", "limit": 5}, headers=patron["headers"])
+    assert other.status_code == 200
+    bad = client.get("/api/posts/browse/tags", params={"group": "nope"}, headers=patron["headers"])
+    assert bad.status_code == 400
+    letter = client.get(
+        "/api/posts/browse/tags",
+        params={"group": "hair", "sort_by": "alpha", "starts_with": "l", "limit": 5},
+        headers=patron["headers"],
+    ).json()
+    assert letter["items"] and letter["items"][0]["name"].startswith("l")
