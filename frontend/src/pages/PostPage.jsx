@@ -284,6 +284,7 @@ export default function PostPage() {
           />
           <TagGrid
             tags={review.tags}
+            groups={review.groups}
             reviewed={!!post.reviewed}
             onToggle={review.toggleTag}
             onAdd={review.addTag}

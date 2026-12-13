@@ -24,6 +24,7 @@ export default function usePostReview(postId) {
   const { isGuest } = useAuth();
   const [post, setPost] = useState(null);
   const [tags, setTags] = useState(EMPTY_TAGS);
+  const [groups, setGroups] = useState([]);
   const [hints, setHints] = useState([]);
   const [suggestions, setSuggestions] = useState({
     characters: [],
@@ -45,6 +46,7 @@ export default function usePostReview(postId) {
       possible: data.possible,
       rejected: data.rejected,
     });
+    setGroups(data.groups || []);
     setHints(data.character_hints || []);
     setSuggestions(data.name_suggestions || { characters: [], series: [] });
   }, [postId]);
@@ -179,6 +181,7 @@ export default function usePostReview(postId) {
   return {
     post,
     tags,
+    groups,
     hints,
     suggestions,
     loading,

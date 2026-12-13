@@ -110,6 +110,91 @@ function Section({
   );
 }
 
+const MODE_KEY = "tagGridMode";
+const isChecked = (tier, reviewed) =>
+  tier === "confirmed" || (tier === "likely" && !reviewed);
+
+/** One semantic group (hair, clothing, ...): its tags in one block. "Other" starts collapsed. */
+function GroupSection({
+  group,
+  entries,
+  more,
+  reviewed,
+  disabled,
+  readOnly,
+  onToggle,
+  forceOpen,
+}) {
+  const [open, setOpen] = useState(group.slug !== "other");
+  const on = entries.filter((e) => isChecked(e.tier, reviewed)).length;
+  const shown = open || forceOpen;
+  return (
+    <section className="mb-4">
+      <div className="flex items-baseline gap-2 mb-1.5">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={shown}
+          className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white min-h-[32px]"
+        >
+          {shown ? "▾" : "▸"} {group.name} ({on})
+        </button>
+        {more > 0 && (
+          <span className="text-xs text-gray-500 dark:text-gray-400">
+            + {more} less likely
+          </span>
+        )}
+      </div>
+      {shown && (
+        <div className={GRID}>
+          {entries.map(({ item, tier }) => (
+            <TagCell
+              key={`${tier}-${item.id}`}
+              item={item}
+              tier={tier}
+              checked={isChecked(tier, reviewed)}
+              disabled={disabled}
+              readOnly={readOnly}
+              onToggle={onToggle}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ModeSwitch({ mode, onChange }) {
+  const btn = (value, label) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={mode === value}
+      onClick={() => onChange(value)}
+      className={`px-3 py-1 text-xs font-medium min-h-[32px] ${
+        mode === value
+          ? "bg-slate-700 text-white dark:bg-slate-600"
+          : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+      Group by
+      <div
+        role="radiogroup"
+        aria-label="Group tags by"
+        className="inline-flex rounded-md overflow-hidden border border-gray-300 dark:border-gray-600"
+      >
+        {btn("meaning", "Meaning")}
+        {btn("confidence", "Confidence")}
+      </div>
+    </div>
+  );
+}
+
 /**
  * All of a post's tags in aligned columns.
  *  - "On this post": confirmed tags, plus (on a post nobody has reviewed) the tagger's likely ones.
@@ -119,6 +204,7 @@ function Section({
  */
 export default function TagGrid({
   tags,
+  groups = [],
   reviewed,
   onToggle,
   onAdd,
@@ -127,6 +213,15 @@ export default function TagGrid({
 }) {
   const [filter, setFilter] = useState("");
   const q = filter.trim().toLowerCase();
+  const [mode, setModeState] = useState(() =>
+    localStorage.getItem(MODE_KEY) === "confidence" ? "confidence" : "meaning",
+  );
+  const [showGuesses, setShowGuesses] = useState(false);
+  const setMode = (m) => {
+    setModeState(m);
+    localStorage.setItem(MODE_KEY, m);
+  };
+  const meaning = mode === "meaning" && groups.length > 0;
 
   const sections = useMemo(() => {
     const keep = (list) =>
@@ -143,6 +238,32 @@ export default function TagGrid({
       rejected: keep(tags.rejected),
     };
   }, [tags, reviewed, q]);
+
+  // Meaning view: every tag in its group, the ones on the post first, then (optionally) the tagger's other guesses
+  const grouped = useMemo(() => {
+    if (!meaning) return [];
+    const mark = (list, tier) => list.map((item) => ({ item, tier }));
+    const onList = [
+      ...mark(sections.on.confirmed, "confirmed"),
+      ...mark(sections.on.likely, "likely"),
+    ];
+    const guessList = [
+      ...mark(sections.maybeLikely, "likely"),
+      ...mark(sections.possible, "possible"),
+      ...mark(sections.rejected, "rejected"),
+    ];
+    const open = showGuesses || !!q;
+    const slugs = new Set(groups.map((g) => g.slug));
+    const slugOf = (e) => (slugs.has(e.item.group) ? e.item.group : "other");
+    return groups
+      .map((g) => {
+        const on = onList.filter((e) => slugOf(e) === g.slug);
+        const guesses = guessList.filter((e) => slugOf(e) === g.slug);
+        const entries = open ? [...on, ...guesses] : on;
+        return { group: g, entries, more: open ? 0 : guesses.length };
+      })
+      .filter((g) => g.entries.length > 0);
+  }, [meaning, sections, groups, showGuesses, q]);
 
   const onCount = tags.confirmed.length + (reviewed ? 0 : tags.likely.length);
   const total =
@@ -172,66 +293,101 @@ export default function TagGrid({
         )}
       </div>
 
+      {groups.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
+          <ModeSwitch mode={mode} onChange={setMode} />
+          {meaning && (
+            <label className="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 min-h-[32px]">
+              <input
+                type="checkbox"
+                checked={showGuesses || !!q}
+                disabled={!!q}
+                onChange={(e) => setShowGuesses(e.target.checked)}
+              />
+              Include less likely tags
+            </label>
+          )}
+        </div>
+      )}
+
       {onCount === 0 && !q && (
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
           No tags on this post yet.
         </p>
       )}
 
-      <Section
-        title="Confirmed"
-        items={sections.on.confirmed}
-        tier="confirmed"
-        reviewed={reviewed}
-        disabled={disabled}
-        readOnly={readOnly}
-        onToggle={onToggle}
-      />
-      <Section
-        title="Suggested by the tagger"
-        hint="kept by “Looks right”; click one to take it off"
-        items={sections.on.likely}
-        tier="likely"
-        reviewed={reviewed}
-        disabled={disabled}
-        readOnly={readOnly}
-        onToggle={onToggle}
-      />
-      <Section
-        title="Other tagger guesses"
-        items={sections.maybeLikely}
-        tier="likely"
-        reviewed={reviewed}
-        disabled={disabled}
-        readOnly={readOnly}
-        onToggle={onToggle}
-        collapsible
-        forceOpen={!!q}
-      />
-      <Section
-        title="Less likely"
-        hint="click to add"
-        items={sections.possible}
-        tier="possible"
-        reviewed={reviewed}
-        disabled={disabled}
-        readOnly={readOnly}
-        onToggle={onToggle}
-        collapsible
-        forceOpen={!!q}
-      />
-      <Section
-        title="Removed"
-        hint="click to bring back"
-        items={sections.rejected}
-        tier="rejected"
-        reviewed={reviewed}
-        disabled={disabled}
-        readOnly={readOnly}
-        onToggle={onToggle}
-        collapsible
-        forceOpen={!!q}
-      />
+      {meaning ? (
+        grouped.map(({ group, entries, more }) => (
+          <GroupSection
+            key={group.slug}
+            group={group}
+            entries={entries}
+            more={more}
+            reviewed={reviewed}
+            disabled={disabled}
+            readOnly={readOnly}
+            onToggle={onToggle}
+            forceOpen={!!q}
+          />
+        ))
+      ) : (
+        <>
+          <Section
+            title="Confirmed"
+            items={sections.on.confirmed}
+            tier="confirmed"
+            reviewed={reviewed}
+            disabled={disabled}
+            readOnly={readOnly}
+            onToggle={onToggle}
+          />
+          <Section
+            title="Suggested by the tagger"
+            hint="kept by “Looks right”; click one to take it off"
+            items={sections.on.likely}
+            tier="likely"
+            reviewed={reviewed}
+            disabled={disabled}
+            readOnly={readOnly}
+            onToggle={onToggle}
+          />
+          <Section
+            title="Other tagger guesses"
+            items={sections.maybeLikely}
+            tier="likely"
+            reviewed={reviewed}
+            disabled={disabled}
+            readOnly={readOnly}
+            onToggle={onToggle}
+            collapsible
+            forceOpen={!!q}
+          />
+          <Section
+            title="Less likely"
+            hint="click to add"
+            items={sections.possible}
+            tier="possible"
+            reviewed={reviewed}
+            disabled={disabled}
+            readOnly={readOnly}
+            onToggle={onToggle}
+            collapsible
+            forceOpen={!!q}
+          />
+          <Section
+            title="Removed"
+            hint="click to bring back"
+            items={sections.rejected}
+            tier="rejected"
+            reviewed={reviewed}
+            disabled={disabled}
+            readOnly={readOnly}
+            onToggle={onToggle}
+            collapsible
+            forceOpen={!!q}
+          />
+        </>
+      )}
 
       {!readOnly && (
         <div className="mt-2">
