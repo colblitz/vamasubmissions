@@ -1,14 +1,6 @@
 """Pydantic schemas for request/response validation."""
 
 from app.schemas.auth import PatreonCallback, Token, TokenData
-from app.schemas.community_request import (
-    CommunityRequest,
-    CommunityRequestCreate,
-    CommunityRequestFulfill,
-    CommunityRequestList,
-    CommunityRequestPublic,
-    CommunityRequestUpdate,
-)
 
 # Phase 1: Community Features
 from app.schemas.post import (
@@ -65,12 +57,6 @@ __all__ = [
     "PostUpdate",
     "PostSearchResult",
     "PostDetail",
-    "CommunityRequest",
-    "CommunityRequestCreate",
-    "CommunityRequestUpdate",
-    "CommunityRequestPublic",
-    "CommunityRequestList",
-    "CommunityRequestFulfill",
     "PostEdit",
     "PostEditCreate",
     "PostEditUpdate",

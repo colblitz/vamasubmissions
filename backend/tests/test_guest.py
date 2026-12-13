@@ -129,7 +129,6 @@ def test_guest_cannot_write_or_see_patron_things(client, guest, patron):
     assert client.post(f"/api/posts/{pid}/view", headers=h).status_code == 403
     assert client.get("/api/review/next", headers=h).status_code == 403
     assert client.get("/api/review/progress", headers=h).status_code == 403
-    assert client.get("/api/requests/", headers=h).status_code == 403
     assert client.get("/api/edits/history", headers=h).status_code == 403
     assert client.get("/api/review/stats", headers=h).status_code == 403
 

@@ -15,7 +15,6 @@ from app.api import (
     admin,
     aliases,
     auth,
-    community_requests,
     edits,
     global_edits,
     post_tags,
@@ -110,7 +109,6 @@ app.include_router(admin.router, prefix="/api/admin", tags=["Admin"])
 app.include_router(posts.router, prefix="/api/posts", tags=["Posts"])
 app.include_router(post_tags.router, prefix="/api/posts", tags=["Post Tags"])
 app.include_router(post_tags.review_router, prefix="/api/review", tags=["Review"])
-app.include_router(community_requests.router, prefix="/api/requests", tags=["Community Requests"])
 app.include_router(edits.router, prefix="/api/edits", tags=["Post Edits"])
 app.include_router(global_edits.router, tags=["Global Edits"])
 app.include_router(aliases.router, prefix="/api/aliases", tags=["Value Aliases"])
