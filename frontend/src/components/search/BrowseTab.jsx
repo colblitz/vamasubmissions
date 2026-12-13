@@ -13,6 +13,8 @@ export default function BrowseTab({ onSelectItem }) {
   const [sortBy, setSortBy] = useState("count"); // "count" or "alpha"
   const [noItemsCount, setNoItemsCount] = useState(0); // Count for no tags/characters/series
   const [startsWith, setStartsWith] = useState(null); // Letter filter for alpha sort
+  const [tagGroups, setTagGroups] = useState([]); // semantic tag groups, for the Tags sub-tab
+  const [group, setGroup] = useState(null); // selected group slug (Tags sub-tab), null = all
   const [pagination, setPagination] = useState({
     page: 1,
     total: 0,
@@ -30,6 +32,10 @@ export default function BrowseTab({ onSelectItem }) {
         limit: pagination.limit,
         sort_by: sortBy,
       };
+
+      if (activeSubTab === "tags" && group) {
+        params.group = group;
+      }
 
       // Add starts_with parameter if in alpha mode and a letter is selected
       if (sortBy === "alpha" && startsWith) {
@@ -54,7 +60,23 @@ export default function BrowseTab({ onSelectItem }) {
     } finally {
       setLoading(false);
     }
-  }, [activeSubTab, pagination.page, pagination.limit, sortBy, startsWith]);
+  }, [
+    activeSubTab,
+    pagination.page,
+    pagination.limit,
+    sortBy,
+    startsWith,
+    group,
+  ]);
+
+  // The group chips are loaded the first time the Tags sub-tab is opened
+  useEffect(() => {
+    if (activeSubTab !== "tags" || tagGroups.length > 0) return;
+    api
+      .get("/api/posts/tag-groups")
+      .then((res) => setTagGroups(res.data || []))
+      .catch((err) => console.error("Failed to fetch tag groups:", err));
+  }, [activeSubTab, tagGroups.length]);
 
   const fetchNoItemsCount = useCallback(async () => {
     try {
@@ -141,6 +163,12 @@ export default function BrowseTab({ onSelectItem }) {
     // Clear startsWith when manually navigating pages
     setStartsWith(null);
     setPagination((prev) => ({ ...prev, page: newPage }));
+  };
+
+  const handleGroupClick = (slug) => {
+    setGroup(slug);
+    setStartsWith(null);
+    setPagination((prev) => ({ ...prev, page: 1 }));
   };
 
   const handleLetterClick = (letter) => {
@@ -248,6 +276,42 @@ export default function BrowseTab({ onSelectItem }) {
         )}
       </div>
 
+      {/* Semantic tag groups (Tags sub-tab) */}
+      {activeSubTab === "tags" && tagGroups.length > 0 && (
+        <div
+          className="flex gap-1.5 overflow-x-auto pb-1"
+          role="radiogroup"
+          aria-label="Tag group"
+        >
+          {[{ slug: null, name: "All" }, ...tagGroups]
+            .filter((g) => g.slug === null || g.tags > 0)
+            .map((g) => (
+              <button
+                key={g.slug ?? "all"}
+                type="button"
+                role="radio"
+                aria-checked={group === g.slug}
+                onClick={() => handleGroupClick(g.slug)}
+                className={`px-3 py-1 rounded-full border text-sm whitespace-nowrap transition-colors min-h-[32px] ${
+                  group === g.slug
+                    ? "bg-purple-600 border-purple-600 text-white"
+                    : "bg-white border-gray-300 text-gray-700 hover:bg-purple-50 hover:border-purple-300"
+                }`}
+                title={g.tags ? `${g.tags} tags on ${g.posts} posts` : ""}
+              >
+                {g.name}
+                {g.tags ? (
+                  <span
+                    className={`ml-1.5 text-xs ${group === g.slug ? "text-purple-100" : "text-gray-500"}`}
+                  >
+                    {g.tags}
+                  </span>
+                ) : null}
+              </button>
+            ))}
+        </div>
+      )}
+
       {/* Error Message */}
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
@@ -304,7 +368,7 @@ export default function BrowseTab({ onSelectItem }) {
           </div>
 
           {/* No Items Button */}
-          {noItemsCount > 0 && (
+          {noItemsCount > 0 && !(activeSubTab === "tags" && group) && (
             <div className="mt-4">
               <button
                 onClick={() => {
