@@ -92,7 +92,26 @@ function NameBlock({
   );
 }
 
-/** Characters and series of a post, side by side. */
+/** Characters and series of a post as plain chips (the heading of the post page). */
+export function NameChips({ post }) {
+  const chip = (kind, v) => (
+    <span
+      key={`${kind}-${v}`}
+      style={STYLES[kind]}
+      className="inline-block px-2.5 py-1 rounded text-sm max-w-full truncate"
+    >
+      {v}
+    </span>
+  );
+  return (
+    <>
+      {(post.characters || []).map((v) => chip("characters", v))}
+      {(post.series || []).map((v) => chip("series", v))}
+    </>
+  );
+}
+
+/** Characters and series of a post, side by side, with the controls to change them. */
 export default function NamesEditor({
   post,
   suggestions,

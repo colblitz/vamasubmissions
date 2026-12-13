@@ -3,6 +3,7 @@ import Autocomplete from "../common/Autocomplete";
 import { CheckIcon } from "../common/icons";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5";
+const CHIPS = "flex flex-wrap gap-1.5";
 
 /** One tag as a checkbox row: [x] label  n.  Clicking toggles whether the post has the tag. */
 function TagCell({ item, tier, checked, disabled, readOnly, onToggle }) {
@@ -24,6 +25,20 @@ function TagCell({ item, tier, checked, disabled, readOnly, onToggle }) {
       ? `best image ${item.score.toFixed(2)}, ${item.n7} image${item.n7 === 1 ? "" : "s"} at 0.7 or more, on ${item.n_posts} posts`
       : "";
   const action = readOnly ? "" : checked ? "Click to remove" : "Click to add";
+  if (readOnly) {
+    return (
+      <span
+        title={`${item.label}${detail ? ` - ${detail}` : ""}`}
+        className={`inline-block max-w-full truncate px-2.5 py-1 rounded-md border text-sm ${
+          confirmed
+            ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-600 dark:border-slate-600"
+            : "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-dashed border-slate-400 dark:border-slate-500"
+        }`}
+      >
+        {item.label}
+      </span>
+    );
+  }
   return (
     <button
       type="button"
@@ -92,7 +107,7 @@ function Section({
         )}
       </div>
       {shown && (
-        <div className={GRID}>
+        <div className={readOnly ? CHIPS : GRID}>
           {items.map((item) => (
             <TagCell
               key={item.id}
@@ -139,14 +154,14 @@ function GroupSection({
         >
           {shown ? "▾" : "▸"} {group.name} ({on})
         </button>
-        {more > 0 && (
+        {more > 0 && !readOnly && (
           <span className="text-xs text-gray-500 dark:text-gray-400">
             + {more} less likely
           </span>
         )}
       </div>
       {shown && (
-        <div className={GRID}>
+        <div className={readOnly ? CHIPS : GRID}>
           {entries.map(({ item, tier }) => (
             <TagCell
               key={`${tier}-${item.id}`}
@@ -230,14 +245,14 @@ export default function TagGrid({
     const on = reviewed
       ? { confirmed: keep(tags.confirmed), likely: [] }
       : { confirmed: keep(tags.confirmed), likely: keep(tags.likely) };
-    const maybeLikely = reviewed ? keep(tags.likely) : [];
+    const maybeLikely = reviewed && !readOnly ? keep(tags.likely) : [];
     return {
       on,
       maybeLikely,
-      possible: keep(tags.possible),
-      rejected: keep(tags.rejected),
+      possible: readOnly ? [] : keep(tags.possible),
+      rejected: readOnly ? [] : keep(tags.rejected),
     };
-  }, [tags, reviewed, q]);
+  }, [tags, reviewed, q, readOnly]);
 
   // Meaning view: every tag in its group, the ones on the post first, then (optionally) the tagger's other guesses
   const grouped = useMemo(() => {
@@ -281,6 +296,11 @@ export default function TagGrid({
             ({onCount} on this post)
           </span>
         </h2>
+        {readOnly && !reviewed && tags.likely.length > 0 && (
+          <span className="text-xs text-gray-500 dark:text-gray-400">
+            not reviewed yet: dashed tags are the tagger's suggestions
+          </span>
+        )}
         {total > 12 && (
           <input
             type="search"
@@ -296,7 +316,7 @@ export default function TagGrid({
       {groups.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
           <ModeSwitch mode={mode} onChange={setMode} />
-          {meaning && (
+          {meaning && !readOnly && (
             <label className="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 min-h-[32px]">
               <input
                 type="checkbox"

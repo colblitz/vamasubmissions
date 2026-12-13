@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Link,
   useNavigate,
@@ -9,14 +9,20 @@ import api from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import usePostReview from "../hooks/usePostReview";
 import usePostNeighbors from "../hooks/usePostNeighbors";
-import PostActions from "../components/post/PostActions";
-import NamesEditor from "../components/post/NamesEditor";
+import PostActions, { PostNav } from "../components/post/PostActions";
+import NamesEditor, { NameChips } from "../components/post/NamesEditor";
 import TagGrid from "../components/post/TagGrid";
-import { ExternalIcon, ChevronIcon } from "../components/common/icons";
+import {
+  ExternalIcon,
+  ChevronIcon,
+  CheckIcon,
+} from "../components/common/icons";
 import { getSkipped, setSkipped } from "../utils/reviewQueue";
 
 /**
- * One post, for looking at and for reviewing: all its images on the left, names and tags on the right.
+ * One post, for looking at and for reviewing: all its images on the left, tags on the right, names and
+ * previous / next in the heading. Nothing can be changed until "Edit" is pressed (the review queue
+ * starts in edit mode).
  *
  * Opened from the search results (/post/:id?from=<the search>) it steps through those results with
  * the arrow keys; opened from the Review queue (?queue=1) it moves on to the next post nobody has reviewed.
@@ -34,12 +40,16 @@ export default function PostPage() {
   const nav = from !== null && !queue ? neighbors : null;
   const [mobileTab, setMobileTab] = useState("images");
   const [progress, setProgress] = useState(null);
+  const [editing, setEditing] = useState(queue);
+  const keepEditing = useRef(false);
   const { post } = review;
 
   useEffect(() => {
     setMobileTab("images");
+    setEditing(queue || keepEditing.current);
+    keepEditing.current = false;
     window.scrollTo(0, 0);
-  }, [postId]);
+  }, [postId, queue]);
 
   useEffect(() => {
     if (post?.title) document.title = `${post.title} · VAMA Posts`;
@@ -76,11 +86,13 @@ export default function PostPage() {
   const looksRight = async () => {
     const ok = await review.markReviewed();
     if (!ok) return;
+    keepEditing.current = queue || !!neighbors.next;
     if (queue) goNextUnreviewed();
     else if (neighbors.next) goTo(neighbors.next);
   };
 
   const skip = () => {
+    keepEditing.current = queue || !!neighbors.next;
     if (queue) {
       setSkipped([...getSkipped(), postId]);
       goNextUnreviewed();
@@ -146,6 +158,7 @@ export default function PostPage() {
     queue,
     progress,
     saving: review.saving,
+    editing,
     onPrev: () => goTo(neighbors.prev),
     onNext: () => goTo(neighbors.next),
     onLooksRight: looksRight,
@@ -156,24 +169,44 @@ export default function PostPage() {
 
   return (
     <div className="pb-24 lg:pb-0">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-4">
-        {queue ? (
+      <div className="mb-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link
-            to="/review"
-            className="inline-flex items-center text-sm text-blue-700 dark:text-blue-400 hover:underline"
-          >
-            <ChevronIcon dir="left" className="w-4 h-4" /> Review
-          </Link>
-        ) : (
-          <Link
-            to={backHref}
+            to={queue ? "/review" : backHref}
             className="inline-flex items-center text-sm text-blue-700 dark:text-blue-400 hover:underline"
           >
             <ChevronIcon dir="left" className="w-4 h-4" />{" "}
-            {from !== null ? "Search results" : "Search"}
+            {queue ? "Review" : from !== null ? "Search results" : "Search"}
           </Link>
-        )}
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 min-w-0">
+          <div className="ml-auto flex items-center gap-3">
+            <PostNav
+              nav={nav}
+              onPrev={() => goTo(neighbors.prev)}
+              onNext={() => goTo(neighbors.next)}
+            />
+            {!isGuest && (
+              <button
+                type="button"
+                onClick={() => setEditing((v) => !v)}
+                aria-pressed={editing}
+                className={`inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-lg text-sm font-semibold ${
+                  editing
+                    ? "bg-slate-700 text-white hover:bg-slate-800 dark:bg-slate-600"
+                    : "bg-blue-600 text-white hover:bg-blue-700"
+                }`}
+              >
+                {editing ? (
+                  <>
+                    <CheckIcon className="w-4 h-4" /> Done editing
+                  </>
+                ) : (
+                  "Edit tags"
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+        <h1 className="mt-2 text-2xl font-bold text-gray-900 dark:text-gray-100 min-w-0">
           <a
             href={post.patreon_url}
             target="_blank"
@@ -185,19 +218,27 @@ export default function PostPage() {
             <ExternalIcon className="inline-block w-4 h-4 ml-1.5 -mt-1 opacity-60" />
           </a>
         </h1>
-        {post.timestamp && (
-          <span className="text-sm text-gray-500 dark:text-gray-400">
-            {new Date(post.timestamp).toLocaleDateString()}
-          </span>
-        )}
-        {from === null && !queue && !isGuest && (
-          <Link
-            to="/review"
-            className="ml-auto text-sm text-blue-700 dark:text-blue-400 hover:underline"
-          >
-            Review queue →
-          </Link>
-        )}
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <NameChips post={post} />
+          {post.timestamp && (
+            <span className="text-sm text-gray-500 dark:text-gray-400">
+              {new Date(post.timestamp).toLocaleDateString()}
+            </span>
+          )}
+          {post.reviewed && (
+            <span className="inline-flex items-center gap-1 text-sm text-green-700 dark:text-green-400">
+              <CheckIcon className="w-4 h-4" /> Reviewed
+            </span>
+          )}
+          {from === null && !queue && !isGuest && (
+            <Link
+              to="/review"
+              className="text-sm text-blue-700 dark:text-blue-400 hover:underline"
+            >
+              Review queue →
+            </Link>
+          )}
+        </div>
       </div>
 
       {review.error && (
@@ -230,7 +271,7 @@ export default function PostPage() {
           className={tabBtn("review")}
           onClick={() => setMobileTab("review")}
         >
-          Names and tags
+          Tags
         </button>
       </div>
 
@@ -245,21 +286,21 @@ export default function PostPage() {
           {images.length === 0 ? (
             <p className="text-gray-500">No preview images.</p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="columns-2 sm:columns-3 gap-2">
               {images.map((url, i) => (
                 <a
                   key={url}
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block bg-gray-200 dark:bg-gray-700 rounded overflow-hidden aspect-[3/4]"
+                  className="block bg-gray-200 dark:bg-gray-700 rounded overflow-hidden mb-2 break-inside-avoid"
                 >
                   <img
                     src={url}
                     alt={`${post.title}, image ${i + 1}`}
                     loading="lazy"
                     decoding="async"
-                    className="w-full h-full object-cover hover:opacity-90"
+                    className="w-full h-auto block hover:opacity-90"
                   />
                 </a>
               ))}
@@ -269,19 +310,21 @@ export default function PostPage() {
 
         <aside
           key={postId}
-          aria-label="Names and tags"
+          aria-label="Tags"
           className={`${mobileTab === "review" ? "" : "hidden"} lg:block lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1`}
         >
           <PostActions variant="panel" {...actionProps} />
-          <NamesEditor
-            post={post}
-            suggestions={review.suggestions}
-            hints={review.hints}
-            onAdd={review.addName}
-            onRemove={review.removeName}
-            disabled={false}
-            readOnly={isGuest}
-          />
+          {editing && !isGuest && (
+            <NamesEditor
+              post={post}
+              suggestions={review.suggestions}
+              hints={review.hints}
+              onAdd={review.addName}
+              onRemove={review.removeName}
+              disabled={false}
+              readOnly={false}
+            />
+          )}
           <TagGrid
             tags={review.tags}
             groups={review.groups}
@@ -289,7 +332,7 @@ export default function PostPage() {
             onToggle={review.toggleTag}
             onAdd={review.addTag}
             disabled={false}
-            readOnly={isGuest}
+            readOnly={isGuest || !editing}
           />
         </aside>
       </div>
