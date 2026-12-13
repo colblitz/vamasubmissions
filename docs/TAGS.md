@@ -61,6 +61,8 @@ whose forced command is `backend/scripts/vault_receive.py` (via `deployment-scri
 (converted to WebP here) and run the three loaders. `scripts/sync_prod.sh` in patreon-vault does the same from a dev machine for a big catch-up.
 To revoke the access, delete the `thevault -> vamasubmissions sync` line from `~deploy/.ssh/authorized_keys`.
 
+The vault side (job, config block, state file, tests) is described in patreon-vault `docs/DEPLOY.md`, section "vamasubmissions link". Since 2026-12-12 this
+sync is the only way new VAMA posts reach this site: the dev-machine timers that used to download and import them are retired.
 Deploying: `deployment-scripts/deploy-from-local.sh` from the dev machine (push, backup, tracked migrations, build, restart, health check).
 
 Old human tags map to booru names where there is one (`stockings` -> `thighhighs`, `heels` -> `high_heels`; see `LEGACY_TO_BOORU`) and stay

@@ -4,6 +4,14 @@ Historical record of development sessions, achievements, and completed features 
 
 ---
 
+## 2026-12-12: New posts now come from patreon-vault
+
+New VAMA posts, thumbnails, tags and names arrive hourly from the patreon-vault worker on the NAS (restricted SSH key, `vault_receive.py`; see
+`docs/TAGS.md`). The dev-machine timers that downloaded and imported posts (`patreon-dl-vama`, `patreon-process-copy`, `vama-full-download`) are
+disabled, so `import_posts_local.py` and the manual import are no longer part of normal operation. The vault repo documents its side in `docs/DEPLOY.md`.
+
+---
+
 ## 2026-01-26: Centralized Text Content
 
 ### Session Overview

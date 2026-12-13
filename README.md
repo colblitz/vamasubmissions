@@ -19,8 +19,16 @@ A community-driven web application for VAMA's Patreon subscribers to search exis
 - **Review queue** (`/review`) with progress; admins see who reviewed what (`/admin/activity`) and can undo edits
 - See `docs/TAGS.md`; new posts and scores arrive via `scripts/sync_prod.sh` in patreon-vault, loaded by `backend/scripts/load_tags.py`
 
+### Where the data comes from (patreon-vault)
+New VAMA posts, their thumbnails, tags and names are **not** imported by hand any more. The sibling project
+[patreon-vault](https://github.com/colblitz/patreon-vault) (a Patreon poller and phone viewer on the NAS `thevault`) polls Patreon, scores every
+image with a booru tagger, and its worker pushes up to 40 new posts an hour to this server through a restricted SSH key
+(forced command `deployment-scripts/vault-receive.sh` -> `backend/scripts/vault_receive.py`). The old timers on the dev machine
+(`patreon-dl-vama`, `patreon-process-copy`, `vama-full-download`) were retired on 2026-12-12. Details and how to revoke the key: `docs/TAGS.md`;
+the vault side is `docs/DEPLOY.md` in patreon-vault ("vamasubmissions link").
+
 ### Admin Features
-- **Import Posts** - Fetch new posts from Patreon via gallery-dl integration
+- **Import Posts** - Legacy gallery-dl import flow (superseded by the vault sync above; kept for manual use)
 - **Tag & Publish** - Review, tag, and publish pending posts
 - **Skip Non-Character Posts** - Mark announcements/polls as skipped
 - **Bulk Operations** - Save, publish, or delete multiple posts at once
