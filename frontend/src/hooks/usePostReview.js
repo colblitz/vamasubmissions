@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import api from "../services/api";
 import { useAuth } from "./useAuth";
-import { sortThumbnails } from "../utils/thumbnailSort";
+import { sortImages } from "../utils/thumbnailSort";
 
 const EMPTY_TAGS = { confirmed: [], likely: [], possible: [], rejected: [] };
 
@@ -64,7 +64,7 @@ export default function usePostReview(postId) {
         if (cancelled) return;
         setPost({
           ...data,
-          thumbnail_urls: sortThumbnails(data.thumbnail_urls || []),
+          images: sortImages(data.thumbnail_urls, data.thumbnail_sizes),
         });
         if (!isGuest) api.post(`/api/posts/${postId}/view`).catch(() => {});
       } catch (err) {

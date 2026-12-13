@@ -20,6 +20,11 @@ import {
   CloseIcon,
 } from "../components/common/icons";
 import { getSkipped, setSkipped } from "../utils/reviewQueue";
+import { formatDate } from "../utils/format";
+import usePageTitle from "../hooks/usePageTitle";
+import Alert from "../components/ui/Alert";
+import Spinner from "../components/ui/Spinner";
+import { useConfirm } from "../components/ui/confirmContext";
 
 /**
  * One post, for looking at and for reviewing: its images in justified rows, names and previous / next
@@ -45,6 +50,7 @@ export default function PostPage() {
   const [editing, setEditing] = useState(queue);
   const keepEditing = useRef(false);
   const { post } = review;
+  const confirm = useConfirm();
 
   useEffect(() => {
     setEditing(queue || keepEditing.current);
@@ -53,12 +59,7 @@ export default function PostPage() {
     window.scrollTo(0, 0);
   }, [postId, queue]);
 
-  useEffect(() => {
-    if (post?.title) document.title = `${post.title} · VAMA Posts`;
-    return () => {
-      document.title = "VAMA Posts";
-    };
-  }, [post?.title]);
+  usePageTitle(post?.title);
 
   useEffect(() => {
     if (!queue || isGuest) return;
@@ -74,15 +75,21 @@ export default function PostPage() {
     [navigate],
   );
   const confirmDiscard = useCallback(
-    () =>
+    async () =>
       dirty === 0 ||
-      window.confirm(
-        `Discard ${dirty} unsaved tag change${dirty === 1 ? "" : "s"}?`,
-      ),
-    [dirty],
+      (await confirm({
+        title: "Discard your changes?",
+        message: `${dirty} unsaved tag change${dirty === 1 ? "" : "s"} will be lost.`,
+        confirmLabel: "Discard",
+        cancelLabel: "Keep editing",
+        danger: true,
+      })),
+    [dirty, confirm],
   );
   const goTo = useCallback(
-    (n) => n && confirmDiscard() && goToRaw(n),
+    async (n) => {
+      if (n && (await confirmDiscard())) goToRaw(n);
+    },
     [goToRaw, confirmDiscard],
   );
 
@@ -106,8 +113,8 @@ export default function PostPage() {
     else if (neighbors.next) goToRaw(neighbors.next);
   };
 
-  const skip = () => {
-    if (!confirmDiscard()) return;
+  const skip = async () => {
+    if (!(await confirmDiscard())) return;
     keepEditing.current = queue || !!neighbors.next;
     if (queue) {
       setSkipped([...getSkipped(), postId]);
@@ -135,6 +142,7 @@ export default function PostPage() {
   if (review.notFound) {
     return (
       <div className="text-center py-20 text-gray-700 dark:text-gray-300">
+        <h1 className="text-xl font-semibold mb-2">Post not found</h1>
         <p className="mb-4">That post doesn't exist.</p>
         <Link
           to="/search"
@@ -147,14 +155,12 @@ export default function PostPage() {
   }
 
   if (review.loading || !post) {
-    return (
-      <div className="py-24 text-center" aria-busy="true">
-        {review.error ? (
-          <p className="text-red-700 dark:text-red-300">{review.error}</p>
-        ) : (
-          <div className="inline-block animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
-        )}
-      </div>
+    return review.error ? (
+      <Alert tone="error" className="my-12 max-w-xl mx-auto">
+        {review.error}
+      </Alert>
+    ) : (
+      <Spinner label="Loading the post" />
     );
   }
 
@@ -162,15 +168,15 @@ export default function PostPage() {
     ? 0
     : review.tags.likely.filter((t) => review.draft[t.id] !== false).length;
   const backHref = from !== null ? `/search?${from}` : "/search";
-  const images = post.thumbnail_urls || [];
-  const leaveEditing = () => {
-    if (!confirmDiscard()) return false;
+  const images = post.images || [];
+  const leaveEditing = async () => {
+    if (!(await confirmDiscard())) return false;
     review.discard();
     setEditing(false);
     return true;
   };
-  const closePanel = () => {
-    if (leaveEditing()) setPanel(false);
+  const closePanel = async () => {
+    if (await leaveEditing()) setPanel(false);
   };
   const toggleBtn =
     "inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] rounded-lg text-sm font-semibold";
@@ -251,26 +257,27 @@ export default function PostPage() {
           </div>
         </div>
         <h1 className="mt-2 text-xl font-bold text-gray-900 dark:text-gray-100 min-w-0">
+          {post.title}
           <a
             href={post.patreon_url}
             target="_blank"
             rel="noopener noreferrer"
             title="Open on Patreon"
-            className="hover:text-blue-600 dark:hover:text-blue-400"
+            aria-label="Open this post on Patreon"
+            className="inline-flex align-middle p-2 -my-2 ml-0.5 rounded text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400"
           >
-            {post.title}
-            <ExternalIcon className="inline-block w-4 h-4 ml-1.5 -mt-1 opacity-60" />
+            <ExternalIcon className="w-4 h-4" />
           </a>
         </h1>
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <NameChips post={post} />
           {post.timestamp && (
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              {new Date(post.timestamp).toLocaleDateString()}
+            <span className="text-xs text-gray-600 dark:text-gray-400">
+              {formatDate(post.timestamp)}
             </span>
           )}
           {post.reviewed && (
-            <span className="inline-flex items-center gap-1 text-sm text-green-700 dark:text-green-400">
+            <span className="inline-flex items-center gap-1 text-sm text-green-800 dark:text-green-400">
               <CheckIcon className="w-4 h-4" /> Reviewed
             </span>
           )}
@@ -285,24 +292,18 @@ export default function PostPage() {
         </div>
       </div>
 
-      {review.error && (
-        <div
-          role="alert"
-          className="flex items-start justify-between gap-3 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded mb-4"
-        >
-          <span>{review.error}</span>
-          <button onClick={review.dismissError} className="underline shrink-0">
-            dismiss
-          </button>
-        </div>
-      )}
+      <Alert tone="error" className="mb-4" onDismiss={review.dismissError}>
+        {review.error}
+      </Alert>
 
       <div className="flex items-start">
         <section className="flex-1 min-w-0" aria-label="Images">
           {images.length === 0 ? (
-            <p className="text-gray-500">No preview images.</p>
+            <p className="text-gray-600 dark:text-gray-400">
+              No preview images.
+            </p>
           ) : (
-            <JustifiedGallery urls={images} alt={post.title} />
+            <JustifiedGallery images={images} alt={post.title} />
           )}
         </section>
 

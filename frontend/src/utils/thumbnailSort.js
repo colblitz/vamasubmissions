@@ -53,3 +53,17 @@ export function sortThumbnails(thumbnailUrls) {
   // Return sorted URLs
   return withOrdinals.map((item) => item.url);
 }
+
+/**
+ * A post's images in ordinal order, each with its pixel size when the API sent one.
+ *
+ * @param {Array<string>} urls - thumbnail URLs
+ * @param {Array<[number, number]|null>} sizes - [width, height] per URL, same order (may be missing)
+ * @returns {Array<{url: string, size: [number, number]|null}>}
+ */
+export function sortImages(urls = [], sizes = []) {
+  return urls
+    .map((url, i) => ({ url, size: sizes?.[i] || null, i }))
+    .sort((a, b) => extractOrdinal(a.url) - extractOrdinal(b.url) || a.i - b.i)
+    .map(({ url, size }) => ({ url, size }));
+}

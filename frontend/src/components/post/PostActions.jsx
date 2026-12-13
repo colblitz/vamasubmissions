@@ -1,4 +1,5 @@
 import { ChevronIcon, CheckIcon } from "../common/icons";
+import { formatDate } from "../../utils/format";
 
 const secondary =
   "inline-flex items-center justify-center gap-1 px-3 min-h-[44px] rounded-lg text-sm font-medium bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 hover:bg-gray-300 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed";
@@ -39,6 +40,15 @@ export function PostNav({ nav, onPrev, onNext }) {
         Next
         <ChevronIcon dir="right" className="w-5 h-5" />
       </button>
+      <span className="hidden xl:inline text-xs text-gray-600 dark:text-gray-400">
+        or use{" "}
+        <kbd className="font-sans px-1 rounded bg-gray-200 dark:bg-gray-700">
+          ←
+        </kbd>{" "}
+        <kbd className="font-sans px-1 rounded bg-gray-200 dark:bg-gray-700">
+          →
+        </kbd>
+      </span>
     </div>
   );
 }
@@ -130,11 +140,11 @@ export default function PostActions({
       <div className="flex items-center gap-2 flex-wrap">
         {reviewed ? (
           <>
-            <span className="inline-flex items-center gap-1.5 text-green-700 dark:text-green-400 font-medium">
+            <span className="inline-flex items-center gap-1.5 text-green-800 dark:text-green-400 font-medium">
               <CheckIcon /> Reviewed
               {post.reviewed_at && (
-                <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
-                  {new Date(post.reviewed_at).toLocaleDateString()}
+                <span className="text-xs font-normal text-gray-600 dark:text-gray-400">
+                  {formatDate(post.reviewed_at)}
                 </span>
               )}
             </span>
@@ -164,7 +174,7 @@ export default function PostActions({
           </button>
         )}
         {saving && (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
+          <span className="text-xs text-gray-600 dark:text-gray-400">
             Saving…
           </span>
         )}

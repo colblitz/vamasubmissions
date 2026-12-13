@@ -19,13 +19,13 @@ function TagCell({
   const style = changed
     ? checked
       ? "bg-green-50 dark:bg-green-900/30 text-gray-900 dark:text-gray-100 border-green-600 hover:bg-green-100 dark:hover:bg-green-900/50"
-      : "bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 line-through border-dashed border-gray-300 dark:border-gray-600 hover:bg-gray-200 dark:hover:bg-gray-700"
+      : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 line-through border-dashed border-gray-300 dark:border-gray-600 hover:bg-gray-200 dark:hover:bg-gray-700"
     : confirmed
       ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-600 dark:border-slate-600"
       : checked
         ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-dashed border-slate-400 dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-gray-700"
         : tier === "rejected"
-          ? "bg-gray-50 dark:bg-gray-900 text-gray-400 dark:text-gray-500 line-through border-transparent hover:bg-gray-100 dark:hover:bg-gray-800"
+          ? "bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 line-through border-transparent hover:bg-gray-100 dark:hover:bg-gray-800"
           : "bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-gray-700";
   const box = checked
     ? confirmed && !changed
@@ -65,7 +65,7 @@ function TagCell({
       disabled={disabled || readOnly}
       onClick={() => onToggle(item, tier)}
       title={`${item.label}${detail ? ` - ${detail}` : ""}${action ? `. ${action}` : ""}`}
-      className={`flex items-center gap-1.5 px-2 py-0.5 min-h-[30px] rounded-md border text-xs text-left transition-colors ${
+      className={`flex items-center gap-1.5 px-2 py-0.5 min-h-[30px] pointer-coarse:min-h-[44px] rounded-md border text-xs text-left transition-colors ${
         readOnly ? "cursor-default" : "disabled:opacity-60"
       } ${style}`}
     >
@@ -78,7 +78,7 @@ function TagCell({
         {item.label}
       </span>
       {tier !== "confirmed" && item.n7 != null && (
-        <span className="text-[10px] tabular-nums text-gray-500 dark:text-gray-400 shrink-0">
+        <span className="text-[11px] tabular-nums text-gray-600 dark:text-gray-400 shrink-0">
           {item.n7}
         </span>
       )}
@@ -119,7 +119,7 @@ function Section({
           </h3>
         )}
         {hint && shown && !readOnly && (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
+          <span className="text-xs text-gray-600 dark:text-gray-400">
             {hint}
           </span>
         )}
@@ -143,7 +143,43 @@ function Section({
   );
 }
 
+/** What the three looks of a tag mean, for someone editing. */
+function Legend() {
+  const chip = "inline-block w-3 h-3 rounded-sm border align-[-1px] mr-1";
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-xs text-gray-600 dark:text-gray-400">
+      <li>
+        <span
+          className={`${chip} bg-slate-700 border-slate-700 dark:bg-slate-600 dark:border-slate-600`}
+        />
+        on the post
+      </li>
+      <li>
+        <span
+          className={`${chip} border-dashed border-slate-500 bg-white dark:bg-gray-800`}
+        />
+        suggested by the tagger
+      </li>
+      <li>
+        <span
+          className={`${chip} border-dashed border-green-600 bg-green-50 dark:bg-green-900/30`}
+        />
+        unsaved change
+      </li>
+    </ul>
+  );
+}
+
 const MODE_KEY = "tagGridMode";
+const readMode = () => {
+  try {
+    return localStorage.getItem(MODE_KEY) === "confidence"
+      ? "confidence"
+      : "meaning";
+  } catch {
+    return "meaning";
+  }
+};
 const isChecked = (tier, reviewed) =>
   tier === "confirmed" || (tier === "likely" && !reviewed);
 
@@ -173,7 +209,7 @@ function GroupSection({
           {shown ? "▾" : "▸"} {group.name} ({on})
         </button>
         {more > 0 && !readOnly && (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
+          <span className="text-xs text-gray-600 dark:text-gray-400">
             + {more} less likely
           </span>
         )}
@@ -256,13 +292,15 @@ export default function TagGrid({
   };
   const [filter, setFilter] = useState("");
   const q = filter.trim().toLowerCase();
-  const [mode, setModeState] = useState(() =>
-    localStorage.getItem(MODE_KEY) === "confidence" ? "confidence" : "meaning",
-  );
+  const [mode, setModeState] = useState(readMode);
   const [showGuesses, setShowGuesses] = useState(false);
   const setMode = (m) => {
     setModeState(m);
-    localStorage.setItem(MODE_KEY, m);
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      // storage unavailable: the choice only lasts for this page
+    }
   };
   const meaning = mode === "meaning" && groups.length > 0;
 
@@ -330,12 +368,12 @@ export default function TagGrid({
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
           Tags{" "}
-          <span className="font-normal text-gray-500">
+          <span className="font-normal text-gray-600 dark:text-gray-400">
             ({onCount} on this post)
           </span>
         </h2>
         {readOnly && !reviewed && tags.likely.length > 0 && (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
+          <span className="text-xs text-gray-600 dark:text-gray-400">
             not reviewed yet: dashed tags are the tagger's suggestions
           </span>
         )}
@@ -368,8 +406,10 @@ export default function TagGrid({
         </div>
       )}
 
+      {!readOnly && <Legend />}
+
       {onCount === 0 && !q && (
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
           No tags on this post yet.
         </p>
       )}
