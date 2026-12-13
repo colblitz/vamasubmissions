@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     access_token_expire_days: int = 30
 
+    # Guest login: one shared password, read-only, images blurred. Unset = guest login is off.
+    # Changing it signs every guest out.
+    guest_password: Optional[str] = None
+    guest_token_expire_days: int = 7
+
     # File uploads
     upload_dir: str = "./uploads"
     max_image_size_mb: int = 10

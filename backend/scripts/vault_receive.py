@@ -4,11 +4,12 @@ is the only thing that key can do. The command arrives in SSH_ORIGINAL_COMMAND:
 
   ids                       print the post ids of this site, one per line
   thumbs                    stdin: a tar of thumbnails named <post>-t-NNN-<8 hex>.webp (any image format inside); each is converted to WebP (q80)
-                            into the thumbnails directory; existing files are left alone. Prints {"written": [...], "skipped": [...]}
+                            into the thumbnails directory; existing files are left alone. Each also gets a blurred twin in static/blur
+                            (<post>-b-NNN.webp, what guests see). Prints {"written": [...], "skipped": [...]}
   load posts|scores|names   stdin: the file written by `vault prod-export` / `vault tags export`; run the loader (tag_loader). Prints its counts
 
 Nothing else is accepted. Inputs are size-limited and names are validated. The database is dumped (pg_dump, last 10 kept) before a load if the
-last dump is more than 20 hours old. Environment (tests): THUMB_DIR, BACKUP_DIR, NO_BACKUP=1.
+last dump is more than 20 hours old. Environment (tests): THUMB_DIR, BLUR_DIR, BACKUP_DIR, NO_BACKUP=1.
 """
 
 import io
@@ -26,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THUMB_DIR = os.environ.get("THUMB_DIR") or os.path.join(BACKEND, "static", "thumbnails")
+BLUR_DIR = os.environ.get("BLUR_DIR") or os.path.join(os.path.dirname(THUMB_DIR), "blur")
 BACKUP_DIR = os.environ.get("BACKUP_DIR") or os.path.expanduser("~/vamasubmissions-backups")
 NAME_RE = re.compile(r"^\d{5,12}-t-\d{3}-[0-9a-f]{8}\.webp$")
 MAX_MEMBER = 25 * 1024 * 1024
@@ -52,6 +54,27 @@ def cmd_ids():
         db.close()
 
 
+def blur_path(name):
+    from app.utils.blur import blur_filename, parse_thumb_name
+
+    return os.path.join(BLUR_DIR, blur_filename(*parse_thumb_name(name)))
+
+
+def write_blur(name, im):
+    """Blurred twin of thumbnail `name`; best effort (scripts/make_blurs.py catches up)."""
+    from app.utils.blur import make_blur_webp
+
+    try:
+        dest = blur_path(name)
+        os.makedirs(BLUR_DIR, exist_ok=True)
+        tmp = dest + ".part"
+        with open(tmp, "wb") as f:
+            f.write(make_blur_webp(im))
+        os.replace(tmp, dest)
+    except Exception as e:
+        print("blur failed for %s: %s" % (name, str(e)[:80]), file=sys.stderr)
+
+
 def cmd_thumbs():
     from PIL import Image
 
@@ -68,7 +91,7 @@ def cmd_thumbs():
                 continue
             dest = os.path.join(THUMB_DIR, name)
             data = tar.extractfile(m).read()
-            if os.path.exists(dest):
+            if os.path.exists(dest) and os.path.exists(blur_path(name)):
                 written.append(name)  # already here (a re-run): counts as present
                 continue
             try:
@@ -76,10 +99,12 @@ def cmd_thumbs():
                 im.load()
                 if max(im.size) > 6000:
                     raise ValueError("image too large")
-                tmp = dest + ".part"
-                im.convert("RGB").save(tmp, "WEBP", quality=80, method=4)
-                os.replace(tmp, dest)
+                if not os.path.exists(dest):
+                    tmp = dest + ".part"
+                    im.convert("RGB").save(tmp, "WEBP", quality=80, method=4)
+                    os.replace(tmp, dest)
                 written.append(name)
+                write_blur(name, im)
             except Exception as e:
                 skipped.append({"name": name, "reason": str(e)[:80]})
     print(json.dumps({"written": written, "skipped": skipped}))

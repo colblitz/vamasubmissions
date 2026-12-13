@@ -3,7 +3,8 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function Header() {
-  const { user, logout, isAuthenticated, isAdmin, isOwner } = useAuth();
+  const { user, logout, isAuthenticated, isAdmin, isOwner, isGuest } =
+    useAuth();
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -75,16 +76,18 @@ export default function Header() {
                   >
                     Search
                   </Link>
-                  <Link
-                    to="/review"
-                    className={`hover:text-blue-400 transition-colors px-4 py-3 min-h-[44px] flex items-center ${
-                      location.pathname === "/review"
-                        ? "text-blue-400 bg-gray-700 rounded"
-                        : ""
-                    }`}
-                  >
-                    Review
-                  </Link>
+                  {!isGuest && (
+                    <Link
+                      to="/review"
+                      className={`hover:text-blue-400 transition-colors px-4 py-3 min-h-[44px] flex items-center ${
+                        location.pathname === "/review"
+                          ? "text-blue-400 bg-gray-700 rounded"
+                          : ""
+                      }`}
+                    >
+                      Review
+                    </Link>
+                  )}
                   {isAdmin() && (
                     <>
                       <Link
@@ -239,17 +242,19 @@ export default function Header() {
                       >
                         Search
                       </Link>
-                      <Link
-                        to="/review"
-                        className={`px-6 py-3 hover:bg-gray-700 hover:text-blue-400 transition-colors min-h-[44px] flex items-center ${
-                          location.pathname === "/review"
-                            ? "bg-gray-700 text-blue-400 border-l-4 border-blue-400"
-                            : ""
-                        }`}
-                        onClick={closeMobileMenu}
-                      >
-                        Review
-                      </Link>
+                      {!isGuest && (
+                        <Link
+                          to="/review"
+                          className={`px-6 py-3 hover:bg-gray-700 hover:text-blue-400 transition-colors min-h-[44px] flex items-center ${
+                            location.pathname === "/review"
+                              ? "bg-gray-700 text-blue-400 border-l-4 border-blue-400"
+                              : ""
+                          }`}
+                          onClick={closeMobileMenu}
+                        >
+                          Review
+                        </Link>
+                      )}
                       {isAdmin() && (
                         <>
                           <Link

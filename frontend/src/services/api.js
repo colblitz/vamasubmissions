@@ -28,11 +28,18 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.config?.url === "/api/auth/guest") {
+      // Wrong guest password (401) or too many tries (429): the login form shows it
+    } else if (error.response?.status === 401) {
       // Unauthorized - clear token and redirect to login
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       window.location.href = "/login";
+    } else if (
+      error.response?.status === 403 &&
+      error.response?.data?.detail?.startsWith("Guests can't")
+    ) {
+      // A guest asked for something only patrons can do: leave the session alone
     } else if (error.response?.status === 403) {
       // Forbidden - likely tier restriction
       const errorMessage =
@@ -52,12 +59,18 @@ export const authAPI = {
     window.location.href = `${API_URL}/api/auth/login`;
   },
 
+  guestLogin: (password) => api.post("/api/auth/guest", { password }),
+
   getCurrentUser: () => api.get("/api/auth/me"),
 
-  logout: () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    return api.post("/api/auth/logout");
+  logout: async () => {
+    // Tell the server while the token is still attached, then forget it
+    try {
+      await api.post("/api/auth/logout");
+    } finally {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+    }
   },
 };
 

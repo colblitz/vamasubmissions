@@ -70,6 +70,7 @@ backend/static/thumbnails/*.jpeg
 backend/static/thumbnails/*.png
 backend/static/thumbnails/*.webp
 backend/static/thumbnails/*.gif
+backend/static/blur/
 
 # Test thumbnails
 test_thumbnails/

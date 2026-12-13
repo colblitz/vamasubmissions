@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { mockAuth } from "../services/mockAuth";
 import { siteContent } from "../content/siteContent";
+import GuestLogin from "../components/auth/GuestLogin";
 
 export default function LoginPage() {
   const { login, isMockAuth } = useAuth();
@@ -88,6 +89,8 @@ export default function LoginPage() {
           <button onClick={handleLogin} className="btn-primary w-full">
             Login with Patreon
           </button>
+
+          <GuestLogin />
 
           {/* Privacy & Data Collection Information */}
           <div className="mt-6 border-t border-gray-200 dark:border-gray-700 pt-6">
@@ -303,6 +306,8 @@ export default function LoginPage() {
             Login as {mockAuth.getMockUser(selectedUser).patreon_username}
           </button>
         </div>
+
+        <GuestLogin />
 
         <div className="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
           <p>{siteContent.login.mockAuth.footer}</p>

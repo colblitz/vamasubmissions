@@ -71,6 +71,24 @@ searchable under the old name through `value_aliases`; the rest are custom tags.
 Thumbnails are WebP (360 px, q80), about 7% of the size of the PNGs they replaced; PNGs of posts that were converted are kept on the server
 until someone deletes them (`/mnt/VamaT/thumbnails`). GIFs (motion posts) are unchanged.
 
+## Guest access (blurred images)
+
+Someone without a Patreon account can log in with one shared password (`GUEST_PASSWORD` in `backend/.env`; empty = off; the login page has
+"Have a guest password?"). A guest can search, browse and open posts and see names and tags, but every image is blurred, and they cannot
+edit, review, make requests or see the admin pages. Changing the password signs every guest out; guest sessions last 7 days
+(`GUEST_TOKEN_EXPIRE_DAYS`). After 8 wrong passwords an address waits 10 minutes.
+
+- Every thumbnail has a blurred twin, `static/blur/<post>-b-NNN.webp` (180 px wide, gaussian sigma 17 at 360 px, about 1 KB; see `app/utils/blur.py`).
+  The name has none of the real file's random suffix, so a guest cannot work out the real URL. The server swaps the URLs in the search and post
+  responses for guests (`get_viewer` in `user_service.py`; write endpoints keep `get_current_user`, which refuses guests with 403).
+  The real thumbnails are still public by URL, as before; guests are just never given the URLs.
+- New thumbnails get their twin when the vault uploads them (`vault_receive.py`). Existing ones: once per server,
+
+        python scripts/make_blurs.py --check      # how many are missing
+        python scripts/make_blurs.py              # makes them (low priority, a few minutes for ~170k); safe to re-run
+
+  `--force` redoes all (after changing the blur; nginx caches `/static/` for 30 days, so rename the directory or expect stale ones).
+
 ## Tests
 
     DEV_TEMPLATE_DB=<a database restored from prod and loaded> PYTHONPATH=. venv/bin/pytest tests

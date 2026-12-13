@@ -6,6 +6,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import api from "../services/api";
+import { useAuth } from "../hooks/useAuth";
 import usePostReview from "../hooks/usePostReview";
 import usePostNeighbors from "../hooks/usePostNeighbors";
 import PostActions from "../components/post/PostActions";
@@ -22,9 +23,10 @@ import { getSkipped, setSkipped } from "../utils/reviewQueue";
  */
 export default function PostPage() {
   const postId = Number(useParams().id);
+  const { isGuest } = useAuth();
   const [sp] = useSearchParams();
   const from = sp.get("from");
-  const queue = sp.get("queue") === "1";
+  const queue = !isGuest && sp.get("queue") === "1";
   const navigate = useNavigate();
 
   const review = usePostReview(postId);
@@ -47,12 +49,12 @@ export default function PostPage() {
   }, [post?.title]);
 
   useEffect(() => {
-    if (!queue) return;
+    if (!queue || isGuest) return;
     api
       .get("/api/review/progress")
       .then((r) => setProgress(r.data))
       .catch(() => {});
-  }, [queue, postId]);
+  }, [queue, postId, isGuest]);
 
   const goTo = useCallback(
     (n) => n && navigate(`/post/${n.id}?from=${encodeURIComponent(n.from)}`),
@@ -149,6 +151,7 @@ export default function PostPage() {
     onLooksRight: looksRight,
     onSkip: skip,
     onUnreview: review.unreview,
+    readOnly: isGuest,
   };
 
   return (
@@ -187,7 +190,7 @@ export default function PostPage() {
             {new Date(post.timestamp).toLocaleDateString()}
           </span>
         )}
-        {from === null && !queue && (
+        {from === null && !queue && !isGuest && (
           <Link
             to="/review"
             className="ml-auto text-sm text-blue-700 dark:text-blue-400 hover:underline"
@@ -277,6 +280,7 @@ export default function PostPage() {
             onAdd={review.addName}
             onRemove={review.removeName}
             disabled={false}
+            readOnly={isGuest}
           />
           <TagGrid
             tags={review.tags}
@@ -284,6 +288,7 @@ export default function PostPage() {
             onToggle={review.toggleTag}
             onAdd={review.addTag}
             disabled={false}
+            readOnly={isGuest}
           />
         </aside>
       </div>

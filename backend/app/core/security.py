@@ -53,6 +53,15 @@ def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def guest_fingerprint() -> Optional[str]:
+    """Identifies the current guest password without revealing it, so a new password invalidates old guest tokens."""
+    if not settings.guest_password:
+        return None
+    return hashlib.sha256(
+        f"guest:{settings.secret_key}:{settings.guest_password}".encode()
+    ).hexdigest()[:16]
+
+
 def hash_token(token: str) -> str:
     """
     Create a hash of a token for storage.

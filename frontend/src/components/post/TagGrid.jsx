@@ -5,7 +5,7 @@ import { CheckIcon } from "../common/icons";
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5";
 
 /** One tag as a checkbox row: [x] label  n.  Clicking toggles whether the post has the tag. */
-function TagCell({ item, tier, checked, disabled, onToggle }) {
+function TagCell({ item, tier, checked, disabled, readOnly, onToggle }) {
   const confirmed = tier === "confirmed";
   const style = confirmed
     ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-600 dark:border-slate-600"
@@ -23,16 +23,18 @@ function TagCell({ item, tier, checked, disabled, onToggle }) {
     item.score != null
       ? `best image ${item.score.toFixed(2)}, ${item.n7} image${item.n7 === 1 ? "" : "s"} at 0.7 or more, on ${item.n_posts} posts`
       : "";
-  const action = checked ? "Click to remove" : "Click to add";
+  const action = readOnly ? "" : checked ? "Click to remove" : "Click to add";
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
-      disabled={disabled}
+      disabled={disabled || readOnly}
       onClick={() => onToggle(item, tier)}
-      title={`${item.label}${detail ? ` - ${detail}` : ""}. ${action}`}
-      className={`flex items-center gap-2 px-2.5 py-1 min-h-[40px] rounded-md border text-sm text-left transition-colors disabled:opacity-60 ${style}`}
+      title={`${item.label}${detail ? ` - ${detail}` : ""}${action ? `. ${action}` : ""}`}
+      className={`flex items-center gap-2 px-2.5 py-1 min-h-[40px] rounded-md border text-sm text-left transition-colors ${
+        readOnly ? "cursor-default" : "disabled:opacity-60"
+      } ${style}`}
     >
       <span
         className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center ${box}`}
@@ -58,6 +60,7 @@ function Section({
   tier,
   reviewed,
   disabled,
+  readOnly,
   onToggle,
   collapsible = false,
   forceOpen = false,
@@ -82,7 +85,7 @@ function Section({
             {title} ({items.length})
           </h3>
         )}
-        {hint && shown && (
+        {hint && shown && !readOnly && (
           <span className="text-xs text-gray-500 dark:text-gray-400">
             {hint}
           </span>
@@ -97,6 +100,7 @@ function Section({
               tier={tier}
               checked={tier === "confirmed" || (tier === "likely" && !reviewed)}
               disabled={disabled}
+              readOnly={readOnly}
               onToggle={onToggle}
             />
           ))}
@@ -113,7 +117,14 @@ function Section({
  *  - "Less likely": the rest of the tagger's guesses; click one to add it.
  *  - "Removed": tags someone took off; click to bring one back.
  */
-export default function TagGrid({ tags, reviewed, onToggle, onAdd, disabled }) {
+export default function TagGrid({
+  tags,
+  reviewed,
+  onToggle,
+  onAdd,
+  disabled,
+  readOnly = false,
+}) {
   const [filter, setFilter] = useState("");
   const q = filter.trim().toLowerCase();
 
@@ -173,6 +184,7 @@ export default function TagGrid({ tags, reviewed, onToggle, onAdd, disabled }) {
         tier="confirmed"
         reviewed={reviewed}
         disabled={disabled}
+        readOnly={readOnly}
         onToggle={onToggle}
       />
       <Section
@@ -182,6 +194,7 @@ export default function TagGrid({ tags, reviewed, onToggle, onAdd, disabled }) {
         tier="likely"
         reviewed={reviewed}
         disabled={disabled}
+        readOnly={readOnly}
         onToggle={onToggle}
       />
       <Section
@@ -190,6 +203,7 @@ export default function TagGrid({ tags, reviewed, onToggle, onAdd, disabled }) {
         tier="likely"
         reviewed={reviewed}
         disabled={disabled}
+        readOnly={readOnly}
         onToggle={onToggle}
         collapsible
         forceOpen={!!q}
@@ -201,6 +215,7 @@ export default function TagGrid({ tags, reviewed, onToggle, onAdd, disabled }) {
         tier="possible"
         reviewed={reviewed}
         disabled={disabled}
+        readOnly={readOnly}
         onToggle={onToggle}
         collapsible
         forceOpen={!!q}
@@ -212,25 +227,28 @@ export default function TagGrid({ tags, reviewed, onToggle, onAdd, disabled }) {
         tier="rejected"
         reviewed={reviewed}
         disabled={disabled}
+        readOnly={readOnly}
         onToggle={onToggle}
         collapsible
         forceOpen={!!q}
       />
 
-      <div className="mt-2">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300 mb-1">
-          Add a tag
+      {!readOnly && (
+        <div className="mt-2">
+          <div className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300 mb-1">
+            Add a tag
+          </div>
+          <Autocomplete
+            kind="tags"
+            allTags
+            minChars={2}
+            allowFreeText={false}
+            placeholder="Type to find a tag…"
+            disabled={disabled}
+            onPick={onAdd}
+          />
         </div>
-        <Autocomplete
-          kind="tags"
-          allTags
-          minChars={2}
-          allowFreeText={false}
-          placeholder="Type to find a tag…"
-          disabled={disabled}
-          onPick={onAdd}
-        />
-      </div>
+      )}
     </div>
   );
 }

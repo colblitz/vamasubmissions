@@ -36,6 +36,8 @@ class User(Base):
     def __repr__(self):
         return f"<User(id={self.id}, patreon_username={self.patreon_username}, tier_id={self.tier_id})>"
 
+    is_guest = False
+
     @property
     def is_admin(self) -> bool:
         """Check if user is an admin (includes owner)."""

@@ -23,7 +23,7 @@ from app.core.database import get_db
 from app.models.user import User
 from app.schemas.tagging import PostChange, PostTagState
 from app.services import post_service, tag_service
-from app.services.user_service import get_current_admin_user, get_current_user
+from app.services.user_service import get_current_admin_user, get_current_user, get_viewer
 from app.utils.thumbnail_sort import sort_thumbnails
 
 logger = logging.getLogger(__name__)
@@ -59,7 +59,7 @@ def _state(db: Session, post, added=None, removed=None) -> dict:
 @router.get("/{post_id}/tags")
 async def get_post_tags(
     post_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """All tags of a post: confirmed, likely, possible (low confidence) and rejected."""

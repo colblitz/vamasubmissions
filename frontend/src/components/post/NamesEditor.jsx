@@ -18,6 +18,7 @@ function NameBlock({
   onAdd,
   onRemove,
   disabled,
+  readOnly,
 }) {
   return (
     <div className="min-w-0">
@@ -37,19 +38,23 @@ function NameBlock({
             className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded text-sm max-w-full"
           >
             <span className="truncate">{v}</span>
-            <button
-              type="button"
-              onClick={() => onRemove(kind, v)}
-              disabled={disabled}
-              aria-label={`Remove ${v}`}
-              className="p-1 rounded opacity-70 hover:opacity-100 hover:bg-black/10"
-            >
-              <CloseIcon className="w-3.5 h-3.5" />
-            </button>
+            {readOnly ? (
+              <span className="w-1" />
+            ) : (
+              <button
+                type="button"
+                onClick={() => onRemove(kind, v)}
+                disabled={disabled}
+                aria-label={`Remove ${v}`}
+                className="p-1 rounded opacity-70 hover:opacity-100 hover:bg-black/10"
+              >
+                <CloseIcon className="w-3.5 h-3.5" />
+              </button>
+            )}
           </span>
         ))}
       </div>
-      {suggestions.length > 0 && (
+      {!readOnly && suggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 mb-2">
           <span className="text-xs text-gray-500 dark:text-gray-400">
             Suggested:
@@ -68,15 +73,17 @@ function NameBlock({
           ))}
         </div>
       )}
-      <Autocomplete
-        kind={kind}
-        disabled={disabled}
-        placeholder={
-          kind === "characters" ? "Add a character…" : "Add a series…"
-        }
-        onPick={(v) => onAdd(kind, v)}
-      />
-      {hints?.length > 0 && (
+      {!readOnly && (
+        <Autocomplete
+          kind={kind}
+          disabled={disabled}
+          placeholder={
+            kind === "characters" ? "Add a character…" : "Add a series…"
+          }
+          onPick={(v) => onAdd(kind, v)}
+        />
+      )}
+      {!readOnly && hints?.length > 0 && (
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
           The tagger sees: {hints.join(", ")}
         </p>
@@ -93,6 +100,7 @@ export default function NamesEditor({
   onAdd,
   onRemove,
   disabled,
+  readOnly = false,
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
@@ -105,6 +113,7 @@ export default function NamesEditor({
         onAdd={onAdd}
         onRemove={onRemove}
         disabled={disabled}
+        readOnly={readOnly}
       />
       <NameBlock
         kind="series"
@@ -114,6 +123,7 @@ export default function NamesEditor({
         onAdd={onAdd}
         onRemove={onRemove}
         disabled={disabled}
+        readOnly={readOnly}
       />
     </div>
   );

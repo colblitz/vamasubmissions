@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Token(BaseModel):
@@ -18,6 +18,12 @@ class TokenData(BaseModel):
 
     user_id: Optional[int] = None
     patreon_id: Optional[str] = None
+
+
+class GuestLogin(BaseModel):
+    """Schema for the shared guest password."""
+
+    password: str = Field(max_length=200)
 
 
 class PatreonCallback(BaseModel):

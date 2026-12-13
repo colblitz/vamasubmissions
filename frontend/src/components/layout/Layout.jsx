@@ -1,11 +1,22 @@
 import { Outlet } from "react-router-dom";
 import Header from "./Header";
+import { Link } from "react-router-dom";
 import { siteContent } from "../../content/siteContent";
+import { useAuth } from "../../hooks/useAuth";
 
 export default function Layout() {
+  const { isGuest } = useAuth();
   return (
     <div className="min-h-screen bg-gray-100 dark:bg-gray-900">
       <Header />
+      {isGuest && (
+        <div className="bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-100 text-sm px-4 py-2 text-center">
+          {siteContent.login.guest.banner}{" "}
+          <Link to="/login" className="font-semibold underline">
+            {siteContent.login.guest.bannerLink}
+          </Link>
+        </div>
+      )}
       <main className="container mx-auto px-4 py-8">
         <Outlet />
       </main>

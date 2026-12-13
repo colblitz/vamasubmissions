@@ -14,6 +14,22 @@ export const siteContent = {
     heading: "Character Submissions",
     description: "Login with your Patreon account to browse VAMA's posts",
 
+    // Guest access (shared password, images blurred)
+    guest: {
+      toggle: "Have a guest password?",
+      description:
+        "Browse posts and tags without a Patreon account. All images are blurred.",
+      placeholder: "Guest password",
+      button: "Continue as guest",
+      wrong: "Wrong password.",
+      tooMany: "Too many wrong passwords. Try again in a few minutes.",
+      off: "Guest access isn't available right now.",
+      failed: "Could not sign in. Please try again.",
+      banner:
+        "You're browsing as a guest: images are blurred and editing is off.",
+      bannerLink: "Log in with Patreon",
+    },
+
     // Subscription error section (shown when user doesn't have required tier)
     subscriptionError: {
       title: "Subscription Required",

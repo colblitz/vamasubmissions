@@ -62,7 +62,7 @@ function App() {
             <Route
               path="/requests"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requirePatron>
                   <CommunityRequestsPage />
                 </ProtectedRoute>
               }
@@ -80,7 +80,7 @@ function App() {
             <Route
               path="/review"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requirePatron>
                   <ReviewPage />
                 </ProtectedRoute>
               }

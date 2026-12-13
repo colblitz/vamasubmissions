@@ -1,8 +1,13 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 
-export default function ProtectedRoute({ children, requireAdmin = false, requireOwner = false }) {
-  const { isAuthenticated, isAdmin, isOwner, loading } = useAuth();
+export default function ProtectedRoute({
+  children,
+  requireAdmin = false,
+  requireOwner = false,
+  requirePatron = false,
+}) {
+  const { isAuthenticated, isAdmin, isOwner, isGuest, loading } = useAuth();
 
   if (loading) {
     return (
@@ -17,6 +22,10 @@ export default function ProtectedRoute({ children, requireAdmin = false, require
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  if ((requirePatron || requireAdmin || requireOwner) && isGuest) {
+    return <Navigate to="/search" replace />;
   }
 
   if (requireAdmin && !isAdmin()) {

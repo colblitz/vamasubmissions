@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, guest_fingerprint
 from app.models.user import User
 
 security = HTTPBearer()
@@ -163,6 +163,11 @@ async def get_current_user(
 
     # Decode token
     payload = decode_access_token(token)
+    if payload and payload.get("guest"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Guests can't do that. Log in with Patreon.",
+        )
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -267,3 +272,39 @@ async def get_current_creator_user(
             detail="Only the Patreon creator can access this resource",
         )
     return current_user
+
+
+class GuestViewer:
+    """Someone logged in with the guest password: can read posts and tags, sees blurred images, can change nothing."""
+
+    id = None
+    patreon_id = None
+    patreon_username = "guest"
+    role = "guest"
+    is_guest = True
+    is_admin = False
+
+
+def _guest_from_payload(payload: dict) -> Optional[GuestViewer]:
+    fp = guest_fingerprint()
+    if payload.get("guest") and fp and payload.get("gv") == fp:
+        return GuestViewer()
+    return None
+
+
+async def get_viewer(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    """A patron (User) or a guest (GuestViewer). For read-only endpoints; everything that writes keeps get_current_user."""
+    payload = decode_access_token(credentials.credentials)
+    if payload and payload.get("guest"):
+        guest = _guest_from_payload(payload)
+        if guest:
+            return guest
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Guest session expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return await get_current_user(credentials=credentials, db=db)

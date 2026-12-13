@@ -9,7 +9,8 @@ from app.core.database import get_db
 from app.models.user import User
 from app.schemas.post import Post, PostSearchResultOptimized
 from app.services import post_service
-from app.services.user_service import get_current_user
+from app.services.user_service import get_current_user, get_viewer
+from app.utils.blur import blur_urls
 
 router = APIRouter()
 
@@ -47,7 +48,7 @@ async def search_posts(
     limit: int = Query(20, ge=1, le=100, description="Results per page"),
     sort_by: str = Query("date", description="Sort field (date)"),
     sort_order: str = Query("desc", description="Sort order (asc or desc)"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -147,12 +148,17 @@ async def search_posts(
         f"-> {result.total} results, page {page}/{total_pages}"
     )
 
+    if current_user.is_guest:
+        for p in result.posts:
+            p.thumbnail_urls = blur_urls(p.thumbnail_urls)
+            p.thumbnail_url = p.thumbnail_urls[0] if p.thumbnail_urls else None
+
     return result
 
 
 @router.get("/post-stats")
 async def get_post_stats(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -171,7 +177,7 @@ async def get_post_stats(
 @router.get("/{post_id}", response_model=Post)
 async def get_post(
     post_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -205,6 +211,12 @@ async def get_post(
     logger.info(
         f"[EDITVIEW] {current_user.patreon_username if current_user else 'anonymous'} viewed post {post_id}"
     )
+
+    if current_user.is_guest:
+        data = Post.model_validate(post)
+        data.thumbnail_urls = blur_urls(data.thumbnail_urls)
+        data.thumbnail_url = data.thumbnail_urls[0] if data.thumbnail_urls else None
+        return data
 
     return post
 
@@ -253,7 +265,7 @@ async def log_post_view(
 async def autocomplete_characters(
     q: str = Query(..., min_length=1, description="Search query"),
     limit: int = Query(10, ge=1, le=100, description="Max results"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -275,7 +287,7 @@ async def autocomplete_characters(
 async def autocomplete_characters_with_series(
     q: str = Query(..., min_length=1, description="Search query"),
     limit: int = Query(10, ge=1, le=100, description="Max results"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -297,7 +309,7 @@ async def autocomplete_characters_with_series(
 async def autocomplete_series(
     q: str = Query(..., min_length=1, description="Search query"),
     limit: int = Query(10, ge=1, le=100, description="Max results"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -320,7 +332,7 @@ async def autocomplete_tags(
     q: str = Query(..., min_length=1, description="Search query"),
     limit: int = Query(10, ge=1, le=100, description="Max results"),
     all_tags: bool = Query(False, description="Also tags no post has yet (to add a tag to a post)"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -343,7 +355,7 @@ async def autocomplete_tags(
 async def browse_by_month(
     page: int = Query(1, ge=1, description="Page number"),
     limit: int = Query(50, ge=1, le=100, description="Items per page"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -365,7 +377,7 @@ async def browse_by_month(
 async def browse_by_day(
     page: int = Query(1, ge=1, description="Page number"),
     limit: int = Query(50, ge=1, le=100, description="Items per page"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -394,7 +406,7 @@ async def browse_posts(
     starts_with: Optional[str] = Query(
         None, max_length=1, description="Filter items starting with this letter (alpha sort only)"
     ),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -418,7 +430,7 @@ async def browse_posts(
 @router.get("/browse/{field_type}/no-items-count")
 async def get_no_items_count(
     field_type: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_viewer),
     db: Session = Depends(get_db),
 ):
     """

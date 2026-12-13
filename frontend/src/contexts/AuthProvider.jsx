@@ -99,6 +99,14 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const guestLogin = async (password) => {
+    const { data } = await authAPI.guestLogin(password);
+    localStorage.setItem("token", data.access_token);
+    localStorage.setItem("user", JSON.stringify(data.user));
+    setUser(data.user);
+    return data.user;
+  };
+
   const handleOAuthCallback = async (token) => {
     // Called after Patreon OAuth redirect
     localStorage.setItem("token", token);
@@ -113,6 +121,8 @@ export function AuthProvider({ children }) {
       throw error;
     }
   };
+
+  const isGuest = user?.role === "guest";
 
   const isAdmin = () => {
     return user?.role === "admin" || user?.role === "creator" || user?.role === "owner";
@@ -132,6 +142,8 @@ export function AuthProvider({ children }) {
     login,
     logout,
     handleOAuthCallback,
+    guestLogin,
+    isGuest,
     isAuthenticated: !!user,
     isAdmin,
     isCreator,

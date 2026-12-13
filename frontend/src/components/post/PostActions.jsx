@@ -26,6 +26,7 @@ export default function PostActions({
   onLooksRight,
   onSkip,
   onUnreview,
+  readOnly = false,
 }) {
   const reviewed = !!post.reviewed;
   const wide = variant === "panel";
@@ -56,7 +57,7 @@ export default function PostActions({
       <ChevronIcon dir="right" className="w-5 h-5" />
     </button>
   );
-  const skip = queue && (
+  const skip = queue && !readOnly && (
     <button type="button" className={secondary} onClick={onSkip}>
       Skip
     </button>
@@ -71,7 +72,7 @@ export default function PostActions({
         </span>
       )}
     </span>
-  ) : (
+  ) : readOnly ? null : (
     <button
       type="button"
       className={`${primary} ${wide ? "" : "flex-1"}`}
@@ -92,7 +93,7 @@ export default function PostActions({
         {prev}
         {skip}
         <div className="flex-1 flex justify-center">{main}</div>
-        {reviewed && (
+        {reviewed && !readOnly && (
           <button type="button" className={secondary} onClick={onUnreview}>
             Undo
           </button>
@@ -124,7 +125,7 @@ export default function PostActions({
       <div className="flex items-center gap-2 flex-wrap mt-2">
         {main}
         {skip}
-        {reviewed && (
+        {reviewed && !readOnly && (
           <button type="button" className={secondary} onClick={onUnreview}>
             Not reviewed after all
           </button>

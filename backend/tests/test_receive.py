@@ -15,10 +15,15 @@ RECEIVER = os.path.join(
 )
 
 
+def blur_dir(thumbs):
+    return thumbs.parent / (thumbs.name + "-blur")
+
+
 def run(cmd, stdin=b"", thumbs=None, env_extra=None):
     env = dict(os.environ, SSH_ORIGINAL_COMMAND=cmd, NO_BACKUP="1")
     if thumbs:
         env["THUMB_DIR"] = str(thumbs)
+        env["BLUR_DIR"] = str(blur_dir(thumbs))
     env.update(env_extra or {})
     return subprocess.run(
         [sys.executable, RECEIVER],
@@ -76,12 +81,61 @@ def test_thumbs_are_validated_and_converted(tmp_path):
     assert len(out["skipped"]) == 3
     assert (tmp_path / good).read_bytes()[8:12] == b"WEBP"
     assert not (tmp_path.parent / "evil.webp").exists()
+    # every accepted thumbnail has a blurred twin named without the real file's suffix
+    blurs = sorted(p.name for p in blur_dir(tmp_path).iterdir())
+    assert blurs == ["123456789-b-000.webp", "123456789-b-001.webp"]
+    assert (blur_dir(tmp_path) / blurs[0]).read_bytes()[8:12] == b"WEBP"
+    assert not any(p.name.endswith(".part") for p in blur_dir(tmp_path).iterdir())
+    with Image.open(blur_dir(tmp_path) / blurs[0]) as im:
+        assert im.size == (180, 180)
     # a second upload is harmless and does not rewrite the files
     before = (tmp_path / good).stat().st_mtime_ns
     r = run("thumbs", make_tar([(good, png_bytes(color=(0, 0, 0)))]), thumbs=tmp_path)
     assert (
         json.loads(r.stdout)["written"] == [good] and (tmp_path / good).stat().st_mtime_ns == before
     )
+
+
+def test_a_missing_blur_is_made_on_a_rerun(tmp_path):
+    good = "123456789-t-000-aabbccdd.webp"
+    run("thumbs", make_tar([(good, png_bytes())]), thumbs=tmp_path)
+    twin = blur_dir(tmp_path) / "123456789-b-000.webp"
+    twin.unlink()
+    r = run("thumbs", make_tar([(good, png_bytes())]), thumbs=tmp_path)
+    assert json.loads(r.stdout)["written"] == [good] and twin.exists()
+
+
+def test_make_blurs_backfills_existing_thumbnails(tmp_path):
+    thumbs = tmp_path / "thumbnails"
+    thumbs.mkdir()
+    for name in (
+        "111111-t-000-aabbccdd.webp",
+        "111111-t-001-aabbccdd.png",
+        "222222-t-000-aabbccdd.png",
+    ):
+        fmt = "WEBP" if name.endswith("webp") else "PNG"
+        Image.new("RGB", (360, 360), (10, 200, 30)).save(thumbs / name, fmt)
+    (thumbs / "notes.txt").write_text("x")
+    script = os.path.join(os.path.dirname(RECEIVER), "make_blurs.py")
+
+    def make(*args):
+        return subprocess.run(
+            [sys.executable, script, "--thumbs", str(thumbs), "--workers", "1", *args],
+            capture_output=True,
+            text=True,
+            cwd=os.path.dirname(RECEIVER),
+        )
+
+    r = make("--check")
+    assert "3 blurs to make" in r.stdout and not (tmp_path / "blur").exists()
+    r = make()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert sorted(p.name for p in (tmp_path / "blur").iterdir()) == [
+        "111111-b-000.webp",
+        "111111-b-001.webp",
+        "222222-b-000.webp",
+    ]
+    assert "0 blurs to make" in make().stdout
 
 
 def test_load_commands(db, tmp_path):
@@ -97,7 +151,9 @@ def test_load_commands(db, tmp_path):
     r = run("load posts", "\n".join(json.dumps(p) for p in posts).encode(), thumbs=tmp_path)
     assert r.returncode == 0 and json.loads(r.stdout)["inserted"] == 1, r.stderr
     row = db.execute(text("SELECT id, status FROM posts WHERE post_id = '888000111'")).one()
-    tag_id = db.execute(text("SELECT id FROM booru_tags WHERE category = 0 ORDER BY id LIMIT 1")).scalar()
+    tag_id = db.execute(
+        text("SELECT id FROM booru_tags WHERE category = 0 ORDER BY id LIMIT 1")
+    ).scalar()
     meta = {"_meta": {"model": "x", "posts": ["888000111"], "n_images": {"888000111": 3}}}
     rows = [json.dumps(meta), json.dumps(["888000111", tag_id, 900, 3, 3, 2])]
     r = run("load scores", "\n".join(rows).encode(), thumbs=tmp_path)

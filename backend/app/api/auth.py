@@ -1,19 +1,22 @@
 """Authentication API endpoints."""
 
+import hmac
 import logging
+import time
+from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Optional
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import create_access_token
+from app.core.security import create_access_token, guest_fingerprint
 from app.models.user import User
-from app.schemas.auth import PatreonUserInfo
+from app.schemas.auth import GuestLogin, PatreonUserInfo
 from app.services import session_service, user_service
 
 router = APIRouter()
@@ -245,9 +248,63 @@ async def callback(code: str, db: Session = Depends(get_db)):
         return RedirectResponse(url=frontend_redirect)
 
 
+GUEST_ATTEMPTS = 8  # wrong passwords per client ...
+GUEST_WINDOW = 10 * 60  # ... per this many seconds
+_guest_failures = defaultdict(list)
+
+
+def _client_ip(request: Request) -> str:
+    return request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
+
+
+@router.post("/guest")
+async def guest_login(body: GuestLogin, request: Request):
+    """Log in with the shared guest password: read-only, images blurred. Token is a JWT with guest=True and no user."""
+    if not settings.guest_password:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Guest login is not enabled"
+        )
+
+    ip = _client_ip(request)
+    now = time.time()
+    recent = [t for t in _guest_failures[ip] if now - t < GUEST_WINDOW]
+    _guest_failures[ip] = recent
+    if len(recent) >= GUEST_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many wrong passwords. Try again in a few minutes.",
+        )
+
+    if not hmac.compare_digest(body.password.encode(), settings.guest_password.encode()):
+        recent.append(now)
+        logger.warning(f"[GUEST LOGIN FAILED] ip={ip}")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Wrong password")
+
+    _guest_failures.pop(ip, None)
+    logger.info(f"[GUEST LOGIN] ip={ip}")
+    token = create_access_token(
+        data={"guest": True, "gv": guest_fingerprint()},
+        expires_delta=timedelta(days=settings.guest_token_expire_days),
+    )
+    return {"access_token": token, "token_type": "bearer", "user": _guest_info()}
+
+
+def _guest_info() -> dict:
+    return {
+        "id": None,
+        "patreon_id": None,
+        "patreon_username": "Guest",
+        "tier_id": None,
+        "tier_name": "Read only",
+        "campaign_id": None,
+        "patron_status": None,
+        "role": "guest",
+    }
+
+
 @router.post("/logout")
 async def logout(
-    current_user: User = Depends(user_service.get_current_user),
+    current_user: User = Depends(user_service.get_viewer),
     db: Session = Depends(get_db),
 ):
     """
@@ -369,7 +426,7 @@ def get_tier_name_from_id(tier_id: Optional[str]) -> str:
 
 @router.get("/me")
 async def get_current_user_info(
-    current_user: User = Depends(user_service.get_current_user),
+    current_user: User = Depends(user_service.get_viewer),
 ):
     """
     Get current user information.
@@ -380,6 +437,8 @@ async def get_current_user_info(
     Returns:
         User information
     """
+    if current_user.is_guest:
+        return _guest_info()
     return {
         "id": current_user.id,
         "patreon_id": current_user.patreon_id,

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import api from "../services/api";
+import { useAuth } from "./useAuth";
 import { sortThumbnails } from "../utils/thumbnailSort";
 
 const EMPTY_TAGS = { confirmed: [], likely: [], possible: [], rejected: [] };
@@ -20,6 +21,7 @@ function moveTag(tags, item, to) {
  * and are undone by reloading if the server refuses.
  */
 export default function usePostReview(postId) {
+  const { isGuest } = useAuth();
   const [post, setPost] = useState(null);
   const [tags, setTags] = useState(EMPTY_TAGS);
   const [hints, setHints] = useState([]);
@@ -65,7 +67,7 @@ export default function usePostReview(postId) {
           ...data,
           thumbnail_urls: sortThumbnails(data.thumbnail_urls || []),
         });
-        api.post(`/api/posts/${postId}/view`).catch(() => {});
+        if (!isGuest) api.post(`/api/posts/${postId}/view`).catch(() => {});
       } catch (err) {
         if (cancelled) return;
         if (err.response?.status === 404) setNotFound(true);
@@ -77,7 +79,7 @@ export default function usePostReview(postId) {
     return () => {
       cancelled = true;
     };
-  }, [postId, loadTags]);
+  }, [postId, loadTags, isGuest]);
 
   const send = useCallback(
     async (change, markReviewed) => {

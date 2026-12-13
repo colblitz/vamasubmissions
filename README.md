@@ -10,6 +10,7 @@ A community-driven web application for VAMA's Patreon subscribers to search exis
 - **Collaborative Editing** - Community-approved metadata improvements with audit trail
 - **Admin Post Import** - Full workflow for importing, tagging, and publishing new Patreon posts
 - **Patreon OAuth** - Subscriber-only access with tier detection
+- **Guest login** - one shared password: browse posts and tags read-only with every image blurred (`docs/TAGS.md`)
 - **Non-blocking UI** - All feedback via banner notifications (zero disruptive popups!)
 
 ### Tags and review (new)
