@@ -1,6 +1,10 @@
 import { useState } from "react";
 import api from "../../services/api";
 import { normalizeText } from "../../utils/validation";
+import Alert from "../ui/Alert";
+import Button from "../ui/Button";
+import Card from "../ui/Card";
+import { Field, Input, Select } from "../ui/fields";
 
 export default function SuggestGlobalEditForm({ onSuccess }) {
   const [conditionField, setConditionField] = useState("characters");
@@ -108,212 +112,186 @@ export default function SuggestGlobalEditForm({ onSuccess }) {
     }
   };
 
+  const needsValue = action === "ADD" || action === "REPLACE";
+  const ACTIONS = [
+    ["ADD", "Add"],
+    ["REPLACE", "Replace"],
+    ["DELETE", "Delete"],
+  ];
+  const FIELDS = (
+    <>
+      <option value="characters">Characters</option>
+      <option value="series">Series</option>
+    </>
+  );
+
   return (
-    <div className="bg-white rounded-lg shadow p-6 mb-6">
-      <h2 className="text-xl font-bold mb-4 text-gray-900">
-        Suggest Global Edit
+    <Card padding="p-6" className="mb-6">
+      <h2 className="text-xl font-bold mb-2 text-gray-900 dark:text-gray-100">
+        Suggest a bulk edit
       </h2>
-      <p className="text-sm text-gray-600 mb-4">
+      <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
         Add, replace, or remove values across all posts at once. Supports
         wildcards for pattern matching (case-insensitive).
       </p>
 
-      {/* Success Message */}
-      {success && (
-        <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded mb-4">
-          {success}
-        </div>
-      )}
-
-      {/* Error Message */}
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
-          {error}
-        </div>
-      )}
+      <Alert tone="success" className="mb-4">
+        {success}
+      </Alert>
+      <Alert tone="error" className="mb-4">
+        {error}
+      </Alert>
 
       <div className="space-y-6 mb-4">
-        {/* Condition Section */}
-        <div className="border-b pb-4">
-          <h3 className="text-lg font-semibold text-gray-900 mb-3">
+        <section className="border-b border-gray-200 dark:border-gray-700 pb-4 space-y-3">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
             Condition
           </h3>
-
-          {/* Condition Field Selection */}
-          <div className="mb-3">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Condition Field
-            </label>
-            <select
-              value={conditionField}
-              onChange={(e) => setConditionField(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="characters">Characters</option>
-              <option value="series">Series</option>
-            </select>
-            <p className="text-xs text-gray-500 mt-1">
-              Which field to match the pattern on
-            </p>
-          </div>
-
-          {/* Pattern Input */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Pattern
-            </label>
-            <input
-              type="text"
-              value={pattern}
-              onChange={(e) => setPattern(e.target.value)}
-              placeholder="e.g., Marin* or Naruto Uzamaki"
-              className="w-full px-3 py-2 border border-gray-300 rounded text-gray-900 placeholder-gray-600 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-            <p className="text-xs text-gray-500 mt-1">
-              Use * for wildcards (e.g., "Marin*" matches "Marin", "Marina",
-              "Marine"). Matching is case-insensitive.
-            </p>
-          </div>
-        </div>
-
-        {/* Action Section */}
-        <div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-3">Action</h3>
-
-          {/* Action Type Selection */}
-          <div className="mb-3">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Action Type
-            </label>
-            <div className="flex gap-4">
-              <label className="flex items-center">
-                <input
-                  type="radio"
-                  value="ADD"
-                  checked={action === "ADD"}
-                  onChange={(e) => setAction(e.target.value)}
-                  className="mr-2"
-                />
-                <span className="text-gray-900">Add</span>
-              </label>
-              <label className="flex items-center">
-                <input
-                  type="radio"
-                  value="REPLACE"
-                  checked={action === "REPLACE"}
-                  onChange={(e) => setAction(e.target.value)}
-                  className="mr-2"
-                />
-                <span className="text-gray-900">Replace</span>
-              </label>
-              <label className="flex items-center">
-                <input
-                  type="radio"
-                  value="DELETE"
-                  checked={action === "DELETE"}
-                  onChange={(e) => setAction(e.target.value)}
-                  className="mr-2"
-                />
-                <span className="text-gray-900">Delete</span>
-              </label>
-            </div>
-          </div>
-
-          {/* Action Field (for ADD and REPLACE) */}
-          {(action === "ADD" || action === "REPLACE") && (
-            <div className="mb-3">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Action Field
-              </label>
-              <select
-                value={actionField}
-                onChange={(e) => setActionField(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          <Field
+            label="Condition field"
+            help="Which field to match the pattern on"
+          >
+            {(id) => (
+              <Select
+                id={id}
+                value={conditionField}
+                onChange={(e) => setConditionField(e.target.value)}
               >
-                <option value="characters">Characters</option>
-                <option value="series">Series</option>
-              </select>
-              <p className="text-xs text-gray-500 mt-1">
-                Which field to{" "}
-                {action === "ADD"
-                  ? "add the value to"
-                  : "perform the replacement on"}
-              </p>
-            </div>
-          )}
-
-          {/* Action Value (for ADD and REPLACE) */}
-          {(action === "ADD" || action === "REPLACE") && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                {action === "ADD" ? "Value to Add" : "New Value"}
-              </label>
-              <input
+                {FIELDS}
+              </Select>
+            )}
+          </Field>
+          <Field
+            label="Pattern"
+            help={`Use * for wildcards (e.g., "Marin*" matches "Marin", "Marina", "Marine"). Matching is case-insensitive.`}
+          >
+            {(id) => (
+              <Input
+                id={id}
                 type="text"
-                value={actionValue}
-                onChange={(e) => setActionValue(e.target.value)}
-                placeholder={
-                  action === "ADD" ? "e.g., New Tag" : "e.g., Corrected Name"
-                }
-                className="w-full px-3 py-2 border border-gray-300 rounded text-gray-900 placeholder-gray-600 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                value={pattern}
+                onChange={(e) => setPattern(e.target.value)}
+                placeholder="e.g., Marin* or Naruto Uzamaki"
               />
-              <p className="text-xs text-gray-500 mt-1">
-                {action === "ADD"
-                  ? "The value to add to matching posts"
-                  : "The value to replace matching patterns with"}
-              </p>
+            )}
+          </Field>
+        </section>
+
+        <section className="space-y-3">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            Action
+          </h3>
+          <fieldset>
+            <legend className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Action type
+            </legend>
+            <div className="flex gap-4">
+              {ACTIONS.map(([value, label]) => (
+                <label
+                  key={value}
+                  className="flex items-center gap-2 min-h-[44px] text-gray-900 dark:text-gray-100"
+                >
+                  <input
+                    type="radio"
+                    name="global-edit-action"
+                    value={value}
+                    checked={action === value}
+                    onChange={(e) => setAction(e.target.value)}
+                  />
+                  {label}
+                </label>
+              ))}
             </div>
+          </fieldset>
+
+          {needsValue && (
+            <>
+              <Field
+                label="Action field"
+                help={`Which field to ${action === "ADD" ? "add the value to" : "perform the replacement on"}`}
+              >
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={actionField}
+                    onChange={(e) => setActionField(e.target.value)}
+                  >
+                    {FIELDS}
+                  </Select>
+                )}
+              </Field>
+              <Field
+                label={action === "ADD" ? "Value to add" : "New value"}
+                help={
+                  action === "ADD"
+                    ? "The value to add to matching posts"
+                    : "The value to replace matching patterns with"
+                }
+              >
+                {(id) => (
+                  <Input
+                    id={id}
+                    type="text"
+                    value={actionValue}
+                    onChange={(e) => setActionValue(e.target.value)}
+                    placeholder={
+                      action === "ADD"
+                        ? "e.g., New Name"
+                        : "e.g., Corrected Name"
+                    }
+                  />
+                )}
+              </Field>
+            </>
           )}
-        </div>
+        </section>
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex gap-3">
-        <button
+      <div className="flex flex-wrap gap-3">
+        <Button
+          variant="secondary"
           onClick={handlePreview}
           disabled={!pattern || loading}
-          className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {loading ? "Loading..." : "Preview Affected Posts"}
-        </button>
-        <button
+          {loading ? "Loading…" : "Preview affected posts"}
+        </Button>
+        <Button
           onClick={handleSubmit}
-          disabled={
-            !pattern ||
-            ((action === "ADD" || action === "REPLACE") && !actionValue) ||
-            loading
-          }
-          className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled={!pattern || (needsValue && !actionValue) || loading}
         >
-          {loading ? "Submitting..." : "Submit Global Edit"}
-        </button>
+          {loading ? "Submitting…" : "Submit bulk edit"}
+        </Button>
       </div>
 
-      {/* Preview Results */}
       {preview && (
-        <div className="mt-6 border-t pt-4">
-          <h3 className="font-semibold text-gray-900 mb-2">
+        <div className="mt-6 border-t border-gray-200 dark:border-gray-700 pt-4">
+          <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">
             Preview: {preview.affected_count} post
             {preview.affected_count !== 1 ? "s" : ""} will be affected
           </h3>
           {preview.affected_count === 0 ? (
-            <p className="text-gray-600 text-sm">
-              No posts found matching pattern "{pattern}"
+            <p className="text-gray-600 dark:text-gray-400 text-sm">
+              No posts found matching pattern “{pattern}”
             </p>
           ) : (
-            <div className="max-h-96 overflow-y-auto space-y-2">
+            <ul className="max-h-96 overflow-y-auto space-y-2">
               {preview.affected_posts.map((post) => (
-                <div key={post.id} className="bg-gray-50 p-3 rounded text-sm">
-                  <div className="font-medium text-gray-900">{post.title}</div>
-                  <div className="text-gray-600 mt-1">
+                <li
+                  key={post.id}
+                  className="bg-gray-50 dark:bg-gray-900 p-3 rounded-lg text-sm"
+                >
+                  <div className="font-medium text-gray-900 dark:text-gray-100">
+                    {post.title}
+                  </div>
+                  <div className="text-gray-600 dark:text-gray-400 mt-1">
                     Current: {post.current_values.join(", ")}
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

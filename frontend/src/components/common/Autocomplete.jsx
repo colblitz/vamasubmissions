@@ -11,6 +11,9 @@ import { inputClass } from "../ui/fields";
  * @param {function} onPick - called with the chosen value
  * @param {number} minChars - characters needed before suggestions are fetched
  * @param {boolean} allTags - for kind "tags": also tags no post has yet (to add one to a post)
+ * @param {string} value - optional: makes the box controlled (the page owns the text; a pick sets it
+ *   through onChange and leaves it there instead of clearing the box)
+ * @param {function} onChange - called with the new text of a controlled box
  * @param {boolean} allowFreeText - Enter with no highlighted suggestion picks the typed text; with no
  *   matches the list offers "Use <text> anyway"
  */
@@ -22,20 +25,28 @@ export default function Autocomplete({
   allTags = false,
   allowFreeText = true,
   disabled = false,
+  value,
+  onChange,
+  id,
   className = "",
   inputClassName = "",
   ariaLabel,
 }) {
-  const [text, setText] = useState("");
+  const [inner, setInner] = useState("");
+  const controlled = value !== undefined;
+  const text = controlled ? value : inner;
+  const setText = (t) => (controlled ? onChange?.(t) : setInner(t));
   const [options, setOptions] = useState([]);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
   const [settled, setSettled] = useState(""); // the text the options belong to
   const box = useRef(null);
+  const picked = useRef(null); // a controlled box shows what was picked; that is not a new search
   const listId = useId();
 
   useEffect(() => {
     const q = text.trim();
+    if (q === picked.current) return undefined;
     if (q.length < minChars) {
       setOptions([]);
       setSettled("");
@@ -75,8 +86,10 @@ export default function Autocomplete({
   const pick = (value) => {
     const v = value.trim();
     if (!v) return;
-    onPick(v);
-    setText("");
+    picked.current = v;
+    onPick?.(v);
+    if (!controlled) setText("");
+    else onChange?.(v);
     setOptions([]);
     setSettled("");
     setActive(-1);
@@ -110,6 +123,7 @@ export default function Autocomplete({
     <div className={`relative ${className}`} ref={box}>
       <input
         type="text"
+        id={id}
         role="combobox"
         aria-expanded={showList}
         aria-controls={listId}
@@ -123,6 +137,7 @@ export default function Autocomplete({
         disabled={disabled}
         placeholder={placeholder}
         onChange={(e) => {
+          picked.current = null;
           setText(e.target.value);
           setOpen(true);
         }}

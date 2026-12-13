@@ -139,7 +139,7 @@ function MobileMenu({ onClose }) {
 }
 
 export default function Header() {
-  const { user, logout, isAuthenticated } = useAuth();
+  const { user, logout, isAuthenticated, loading } = useAuth();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const opener = useRef(null);
@@ -211,7 +211,7 @@ export default function Header() {
             </div>
             {menuOpen && <MobileMenu onClose={closeMenu} />}
           </>
-        ) : (
+        ) : loading ? null : (
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <Link

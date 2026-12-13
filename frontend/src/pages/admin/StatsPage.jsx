@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import api from "../../services/api";
+import usePageTitle from "../../hooks/usePageTitle";
 
 const PERIODS = [
   { key: "day", label: "Past Day" },
@@ -15,6 +16,7 @@ const SEARCH_TABS = [
 ];
 
 export default function StatsPage() {
+  usePageTitle("Site stats");
   const [period, setPeriod] = useState("all");
   const [searchTab, setSearchTab] = useState("chars");
   const [showLoginNames, setShowLoginNames] = useState(false);
@@ -28,7 +30,9 @@ export default function StatsPage() {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get("/api/admin/site-stats", { params: { period } });
+      const response = await api.get("/api/admin/site-stats", {
+        params: { period },
+      });
       const data = response.data;
       // Normalise: guarantee all array fields exist so renders never crash
       setStats({
@@ -53,17 +57,17 @@ export default function StatsPage() {
     fetchStats();
   }, [fetchStats]);
 
-  const popularSearches =
-    stats
-      ? searchTab === "chars"
-        ? stats.most_popular_chars
-        : searchTab === "series"
+  const popularSearches = stats
+    ? searchTab === "chars"
+      ? stats.most_popular_chars
+      : searchTab === "series"
         ? stats.most_popular_series
         : stats.most_popular_tags
-      : [];
+    : [];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
+    // This page is dark in both themes, so it sits on its own dark panel
+    <div className="max-w-5xl mx-auto space-y-8 bg-gray-900 text-gray-100 rounded-xl p-4 sm:p-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -129,9 +133,7 @@ export default function StatsPage() {
                 <div className="text-3xl font-bold text-yellow-400">
                   {stats.unique_visitors_by_login}
                 </div>
-                <div className="text-sm text-gray-400 mt-1">
-                  Logged in
-                </div>
+                <div className="text-sm text-gray-400 mt-1">Logged in</div>
                 <button
                   onClick={() => setShowLoginNames((v) => !v)}
                   className="mt-3 text-xs text-gray-500 hover:text-gray-300 transition-colors underline"
@@ -152,9 +154,7 @@ export default function StatsPage() {
                 <div className="text-3xl font-bold text-blue-400">
                   {stats.unique_visitors_by_search}
                 </div>
-                <div className="text-sm text-gray-400 mt-1">
-                  Searched
-                </div>
+                <div className="text-sm text-gray-400 mt-1">Searched</div>
                 <button
                   onClick={() => setShowSearchNames((v) => !v)}
                   className="mt-3 text-xs text-gray-500 hover:text-gray-300 transition-colors underline"
@@ -183,7 +183,9 @@ export default function StatsPage() {
               </span>
             </h2>
             {stats.searches_per_user.length === 0 ? (
-              <p className="text-gray-400 text-sm">No search data for this period.</p>
+              <p className="text-gray-400 text-sm">
+                No search data for this period.
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -201,7 +203,9 @@ export default function StatsPage() {
                         className="hover:bg-gray-700/30 transition-colors"
                       >
                         <td className="py-2 pr-4 text-gray-500">{i + 1}</td>
-                        <td className="py-2 pr-4 text-gray-200">{row.username}</td>
+                        <td className="py-2 pr-4 text-gray-200">
+                          {row.username}
+                        </td>
                         <td className="py-2 text-right">
                           <span className="inline-block bg-gray-700 text-yellow-300 font-mono px-2 py-0.5 rounded text-xs">
                             {row.count.toLocaleString()}
