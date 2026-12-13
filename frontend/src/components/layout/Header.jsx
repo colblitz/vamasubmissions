@@ -63,7 +63,7 @@ function NavLinks({ vertical, onNavigate }) {
             ? `bg-gray-700 ${text} ${accent === "yellow" ? "border-yellow-400" : "border-blue-400"}`
             : "border-transparent"
         }`
-      : `px-4 py-3 min-h-[44px] flex items-center rounded-lg hover:bg-gray-700 ${
+      : `px-3 xl:px-4 py-3 min-h-[44px] flex items-center whitespace-nowrap rounded-lg hover:bg-gray-700 ${
           active ? `bg-gray-700 ${text}` : "text-gray-100"
         }`;
     return (
@@ -164,7 +164,7 @@ export default function Header() {
       <div className="container mx-auto px-4 py-4 flex items-center justify-between gap-4">
         <Link
           to="/search"
-          className="text-2xl font-bold transition-colors hover:text-blue-400"
+          className="text-2xl font-bold whitespace-nowrap transition-colors hover:text-blue-400"
         >
           VAMA Posts
         </Link>
@@ -179,9 +179,9 @@ export default function Header() {
             </nav>
             <div className="hidden lg:flex items-center gap-3 border-l border-gray-600 pl-4">
               <ThemeToggle />
-              <div className="text-sm">
+              <div className="text-sm whitespace-nowrap">
                 <div className="font-semibold">{user.patreon_username}</div>
-                <div className="text-gray-400">
+                <div className="text-gray-400 hidden xl:block">
                   {user.tier_name || "Free Tier"}
                 </div>
               </div>

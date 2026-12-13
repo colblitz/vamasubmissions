@@ -5,6 +5,11 @@ import SearchBar, { ActiveFilters } from "../components/search/SearchBar";
 import FilterPanel from "../components/search/FilterPanel";
 import SearchResults from "../components/search/SearchResults";
 import BrowseTab from "../components/search/BrowseTab";
+import Tabs from "../components/ui/Tabs";
+import Card from "../components/ui/Card";
+import Button from "../components/ui/Button";
+import usePageTitle from "../hooks/usePageTitle";
+import { formatDate } from "../utils/format";
 import {
   parseSearch,
   toQueryString,
@@ -30,6 +35,7 @@ const NO_FILTERS = {
 };
 
 export default function SearchPage() {
+  usePageTitle("Search");
   const [sp, setSp] = useSearchParams();
   const params = useMemo(() => parseSearch(sp), [sp]);
   const searchKey = toQueryString(params, { withView: false });
@@ -42,6 +48,7 @@ export default function SearchPage() {
   const [resolvedAliases, setResolvedAliases] = useState({});
   const [postStats, setPostStats] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const resultsRef = useRef(null);
   const scrollOnLoad = useRef(false);
 
@@ -88,7 +95,7 @@ export default function SearchPage() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [searchKey]);
+  }, [searchKey, attempt]);
 
   const addFilter = (kind, value) => {
     const list = params[kind];
@@ -130,84 +137,79 @@ export default function SearchPage() {
     `/post/${post.id}?from=${encodeURIComponent(searchKey)}`;
 
   const browsing = params.view === "browse";
-  const tab = (active) =>
-    `px-5 py-3 font-medium min-h-[44px] border-b-2 transition-colors ${
-      active
-        ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400"
-        : "text-gray-600 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-gray-100"
-    }`;
-
   return (
     <div>
-      <div className="flex items-end justify-between gap-4 border-b border-gray-200 dark:border-gray-700 mb-4">
-        <div className="flex" role="tablist">
-          <button
-            role="tab"
-            aria-selected={!browsing}
-            className={tab(!browsing)}
-            onClick={() => update({ view: "search" }, { replace: false })}
-          >
-            Search
-          </button>
-          <button
-            role="tab"
-            aria-selected={browsing}
-            className={tab(browsing)}
-            onClick={() => update({ view: "browse" })}
-          >
-            Browse
-          </button>
-        </div>
+      <h1 className="sr-only">Search posts</h1>
+      <Tabs
+        className="mb-4"
+        label="Search or browse"
+        idPrefix="search-view"
+        value={browsing ? "browse" : "search"}
+        onChange={(view) => update({ view })}
+        tabs={[
+          { id: "search", label: "Search" },
+          { id: "browse", label: "Browse" },
+        ]}
+      >
         {postStats?.latest_date && (
-          <div className="hidden sm:block pb-3 text-sm text-gray-500 dark:text-gray-400">
+          <div className="hidden sm:block pb-3 text-sm text-gray-600 dark:text-gray-400">
             {postStats.total_count?.toLocaleString()} posts · latest{" "}
-            {new Date(postStats.latest_date).toLocaleDateString()}
+            {formatDate(postStats.latest_date)}
           </div>
         )}
-      </div>
+      </Tabs>
 
-      {browsing ? (
-        <div className="bg-white dark:bg-gray-800 rounded-lg ring-1 ring-gray-200 dark:ring-gray-700 p-4 mb-6">
-          <BrowseTab onSelectItem={selectBrowseItem} />
-        </div>
-      ) : (
-        <>
-          <SearchBar
-            params={params}
-            onChange={update}
-            filtersOpen={filtersOpen}
-            onToggleFilters={() => setFiltersOpen((v) => !v)}
-          />
-          {filtersOpen && <FilterPanel params={params} onChange={update} />}
-          <ActiveFilters params={params} onChange={update} />
-          {hasAnyFilter(params) && (
-            <button
-              type="button"
-              onClick={() => update({ ...NO_FILTERS })}
-              className="mt-2 text-sm text-blue-700 dark:text-blue-400 hover:underline min-h-[32px]"
-            >
-              Clear search
-            </button>
-          )}
-          <div className="mt-4">
-            <SearchResults
-              results={results}
-              total={total}
-              loading={loading}
-              loaded={loaded}
-              error={error}
-              page={params.page}
-              sort={params.sort}
-              onPage={changePage}
-              onSort={(sort) => update({ sort })}
-              onFilter={addFilter}
-              hrefFor={hrefFor}
-              resolvedAliases={resolvedAliases}
-              resultsRef={resultsRef}
+      <div id="search-view-panel" role="tabpanel">
+        {browsing ? (
+          <Card className="mb-6">
+            <BrowseTab onSelectItem={selectBrowseItem} />
+          </Card>
+        ) : (
+          <>
+            <SearchBar
+              params={params}
+              onChange={update}
+              filtersOpen={filtersOpen}
+              onToggleFilters={() => setFiltersOpen((v) => !v)}
             />
-          </div>
-        </>
-      )}
+            {filtersOpen && <FilterPanel params={params} onChange={update} />}
+            <ActiveFilters params={params} onChange={update} />
+            {hasAnyFilter(params) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => update({ ...NO_FILTERS })}
+                className="mt-3"
+              >
+                Clear search
+              </Button>
+            )}
+            <div className="mt-4">
+              <SearchResults
+                results={results}
+                total={total}
+                loading={loading}
+                loaded={loaded}
+                error={error}
+                page={params.page}
+                sort={params.sort}
+                onPage={changePage}
+                onSort={(sort) => update({ sort })}
+                onFilter={addFilter}
+                onRetry={() => setAttempt((n) => n + 1)}
+                onClear={
+                  hasAnyFilter(params)
+                    ? () => update({ ...NO_FILTERS })
+                    : undefined
+                }
+                hrefFor={hrefFor}
+                resolvedAliases={resolvedAliases}
+                resultsRef={resultsRef}
+              />
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

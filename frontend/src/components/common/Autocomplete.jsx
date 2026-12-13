@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useId } from "react";
 import api from "../../services/api";
+import { inputClass } from "../ui/fields";
 
 /**
  * Text input with suggestions from /api/posts/autocomplete/<kind>.
@@ -10,7 +11,8 @@ import api from "../../services/api";
  * @param {function} onPick - called with the chosen value
  * @param {number} minChars - characters needed before suggestions are fetched
  * @param {boolean} allTags - for kind "tags": also tags no post has yet (to add one to a post)
- * @param {boolean} allowFreeText - Enter with no highlighted suggestion picks the typed text
+ * @param {boolean} allowFreeText - Enter with no highlighted suggestion picks the typed text; with no
+ *   matches the list offers "Use <text> anyway"
  */
 export default function Autocomplete({
   kind,
@@ -28,6 +30,7 @@ export default function Autocomplete({
   const [options, setOptions] = useState([]);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
+  const [settled, setSettled] = useState(""); // the text the options belong to
   const box = useRef(null);
   const listId = useId();
 
@@ -35,6 +38,7 @@ export default function Autocomplete({
     const q = text.trim();
     if (q.length < minChars) {
       setOptions([]);
+      setSettled("");
       return undefined;
     }
     const controller = new AbortController();
@@ -45,6 +49,7 @@ export default function Autocomplete({
           signal: controller.signal,
         });
         setOptions(data || []);
+        setSettled(q);
         setActive(-1);
         setOpen(true);
       } catch (err) {
@@ -73,6 +78,7 @@ export default function Autocomplete({
     onPick(v);
     setText("");
     setOptions([]);
+    setSettled("");
     setActive(-1);
     setOpen(false);
   };
@@ -96,6 +102,8 @@ export default function Autocomplete({
     }
   };
 
+  const noMatches =
+    open && settled !== "" && settled === text.trim() && options.length === 0;
   const showList = open && options.length > 0;
 
   return (
@@ -105,6 +113,9 @@ export default function Autocomplete({
         role="combobox"
         aria-expanded={showList}
         aria-controls={listId}
+        aria-activedescendant={
+          showList && active >= 0 ? `${listId}-${active}` : undefined
+        }
         aria-autocomplete="list"
         aria-label={ariaLabel || placeholder}
         autoComplete="off"
@@ -117,7 +128,7 @@ export default function Autocomplete({
         }}
         onFocus={() => options.length > 0 && setOpen(true)}
         onKeyDown={onKeyDown}
-        className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 min-h-[44px] focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 ${inputClassName}`}
+        className={`${inputClass} ${inputClassName}`}
       />
       {showList && (
         <ul
@@ -126,22 +137,45 @@ export default function Autocomplete({
           className="absolute z-40 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-64 overflow-y-auto"
         >
           {options.map((o, i) => (
-            <li key={o} role="option" aria-selected={i === active}>
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pick(o)}
-                className={`w-full text-left px-3 py-2 text-sm text-gray-900 dark:text-gray-100 min-h-[40px] ${
-                  i === active
-                    ? "bg-blue-50 dark:bg-gray-700"
-                    : "hover:bg-gray-100 dark:hover:bg-gray-700"
-                }`}
-              >
-                {o}
-              </button>
+            <li
+              key={o}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                pick(o);
+              }}
+              className={`cursor-pointer px-3 py-2 text-sm text-gray-900 dark:text-gray-100 min-h-[40px] flex items-center ${
+                i === active
+                  ? "bg-blue-50 dark:bg-gray-700"
+                  : "hover:bg-gray-100 dark:hover:bg-gray-700"
+              }`}
+            >
+              {o}
             </li>
           ))}
         </ul>
+      )}
+      {noMatches && (
+        <div
+          role="status"
+          className="absolute z-40 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg text-sm"
+        >
+          <p className="px-3 py-2 text-gray-600 dark:text-gray-400">
+            No matches for “{text.trim()}”
+          </p>
+          {allowFreeText && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(text)}
+              className="w-full text-left px-3 py-2 min-h-[40px] border-t border-gray-200 dark:border-gray-700 text-blue-700 dark:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+            >
+              Use “{text.trim()}” anyway
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

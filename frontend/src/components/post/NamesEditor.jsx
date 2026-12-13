@@ -1,13 +1,6 @@
 import Autocomplete from "../common/Autocomplete";
 import { CloseIcon } from "../common/icons";
-
-const STYLES = {
-  characters: { backgroundColor: "hsl(0deg 75% 36%)", color: "#ffffff" },
-  series: {
-    backgroundColor: "hsl(19deg 33% 90%)",
-    color: "hsl(19deg 33% 20%)",
-  },
-};
+import { NAME_CHIP } from "../common/chips";
 
 function NameBlock({
   kind,
@@ -27,15 +20,14 @@ function NameBlock({
       </h3>
       <div className="flex flex-wrap gap-1.5 mb-2 min-h-[28px]">
         {values.length === 0 && (
-          <span className="text-sm text-gray-500 dark:text-gray-400">
+          <span className="text-sm text-gray-600 dark:text-gray-400">
             none yet
           </span>
         )}
         {values.map((v) => (
           <span
             key={v}
-            style={STYLES[kind]}
-            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-0.5 rounded text-xs max-w-full"
+            className={`inline-flex items-center gap-1 pl-2 pr-0.5 py-0.5 max-w-full ${NAME_CHIP[kind]}`}
           >
             <span className="truncate">{v}</span>
             {readOnly ? (
@@ -46,7 +38,7 @@ function NameBlock({
                 onClick={() => onRemove(kind, v)}
                 disabled={disabled}
                 aria-label={`Remove ${v}`}
-                className="p-1 rounded opacity-70 hover:opacity-100 hover:bg-black/10"
+                className="p-1 rounded opacity-70 hover:opacity-100 hover:bg-black/10 dark:hover:bg-white/10"
               >
                 <CloseIcon className="w-3.5 h-3.5" />
               </button>
@@ -56,7 +48,7 @@ function NameBlock({
       </div>
       {!readOnly && suggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 mb-2">
-          <span className="text-xs text-gray-500 dark:text-gray-400">
+          <span className="text-xs text-gray-600 dark:text-gray-400">
             Suggested:
           </span>
           {suggestions.map((v) => (
@@ -84,7 +76,7 @@ function NameBlock({
         />
       )}
       {!readOnly && hints?.length > 0 && (
-        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
           The tagger sees: {hints.join(", ")}
         </p>
       )}
@@ -97,8 +89,7 @@ export function NameChips({ post }) {
   const chip = (kind, v) => (
     <span
       key={`${kind}-${v}`}
-      style={STYLES[kind]}
-      className="inline-block px-2 py-0.5 rounded text-xs max-w-full truncate"
+      className={`inline-block px-2 py-0.5 max-w-full truncate ${NAME_CHIP[kind]}`}
     >
       {v}
     </span>

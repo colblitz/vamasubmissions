@@ -1,5 +1,7 @@
 import { useState } from "react";
 import Autocomplete from "../common/Autocomplete";
+import Card from "../ui/Card";
+import { Select, Input } from "../ui/fields";
 
 const FIELDS = [
   {
@@ -28,38 +30,41 @@ const FIELDS = [
   },
 ];
 
-function Mode({ exclude, onChange }) {
-  const base = "px-3 min-h-[44px] text-sm font-medium";
+function Mode({ field, exclude, onChange }) {
+  const base = "px-3 min-h-[32px] text-xs font-medium";
   return (
-    <div
-      role="group"
-      aria-label="Include or exclude"
-      className="flex shrink-0 rounded-lg overflow-hidden ring-1 ring-gray-300 dark:ring-gray-600"
-    >
-      <button
-        type="button"
-        aria-pressed={!exclude}
-        onClick={() => onChange(false)}
-        className={`${base} ${
-          !exclude
-            ? "bg-green-600 text-white"
-            : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-        }`}
+    <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+      <span aria-hidden="true">Add as</span>
+      <div
+        role="group"
+        aria-label={`Add ${field.label.toLowerCase()} as include or exclude`}
+        className="flex shrink-0 rounded-lg overflow-hidden ring-1 ring-gray-300 dark:ring-gray-600"
       >
-        Include
-      </button>
-      <button
-        type="button"
-        aria-pressed={exclude}
-        onClick={() => onChange(true)}
-        className={`${base} ${
-          exclude
-            ? "bg-red-600 text-white"
-            : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-        }`}
-      >
-        Exclude
-      </button>
+        <button
+          type="button"
+          aria-pressed={!exclude}
+          onClick={() => onChange(false)}
+          className={`${base} ${
+            !exclude
+              ? "bg-green-700 text-white"
+              : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+          }`}
+        >
+          Include
+        </button>
+        <button
+          type="button"
+          aria-pressed={exclude}
+          onClick={() => onChange(true)}
+          className={`${base} ${
+            exclude
+              ? "bg-red-700 text-white"
+              : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+          }`}
+        >
+          Exclude
+        </button>
+      </div>
     </div>
   );
 }
@@ -73,72 +78,84 @@ function Row({ field, params, onChange }) {
   };
   return (
     <div>
-      <div className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-        {field.label}
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          {field.label}
+        </div>
+        <Mode field={field} exclude={exclude} onChange={setExclude} />
       </div>
-      <div className="flex gap-2">
-        <Autocomplete
-          kind={field.kind}
-          onPick={add}
-          className="flex-1 min-w-0"
-          placeholder={
-            exclude
-              ? field.placeholder.replace("Add", "Exclude")
-              : field.placeholder
-          }
-        />
-        <Mode exclude={exclude} onChange={setExclude} />
-      </div>
+      <Autocomplete
+        kind={field.kind}
+        onPick={add}
+        inputClassName={exclude ? "ring-1 ring-red-500 border-red-500" : ""}
+        placeholder={
+          exclude
+            ? field.placeholder.replace("Add", "Exclude")
+            : field.placeholder
+        }
+      />
     </div>
   );
 }
 
-const inputClass =
-  "px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 min-h-[44px]";
-
 /** The detailed filters: one box per field with an include / exclude switch, review status, dates. */
 export default function FilterPanel({ params, onChange }) {
+  const badRange =
+    params.dateFrom && params.dateTo && params.dateFrom > params.dateTo;
+  const label = "text-sm font-medium text-gray-700 dark:text-gray-300";
   return (
-    <div className="mt-3 p-4 bg-white dark:bg-gray-800 rounded-lg ring-1 ring-gray-200 dark:ring-gray-700 space-y-4">
+    <Card className="mt-3 space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {FIELDS.map((f) => (
           <Row key={f.kind} field={f} params={params} onChange={onChange} />
         ))}
       </div>
 
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <label className={label}>
           <span className="block mb-1">Review status</span>
-          <select
+          <Select
             value={params.reviewed}
             onChange={(e) => onChange({ reviewed: e.target.value })}
-            className={inputClass}
+            className="w-auto text-sm"
           >
             <option value="">All posts</option>
             <option value="true">Reviewed by a person</option>
             <option value="false">Not reviewed yet</option>
-          </select>
+          </Select>
         </label>
 
-        <div className="flex items-end gap-2">
-          <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            <span className="block mb-1">From</span>
-            <input
-              type="date"
-              value={params.dateFrom}
-              onChange={(e) => onChange({ dateFrom: e.target.value })}
-              className={inputClass}
-            />
-          </label>
-          <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            <span className="block mb-1">To</span>
-            <input
-              type="date"
-              value={params.dateTo}
-              onChange={(e) => onChange({ dateTo: e.target.value })}
-              className={inputClass}
-            />
-          </label>
+        <div>
+          <div className="flex items-end gap-2">
+            <label className={label}>
+              <span className="block mb-1">From</span>
+              <Input
+                type="date"
+                value={params.dateFrom}
+                aria-invalid={badRange || undefined}
+                onChange={(e) => onChange({ dateFrom: e.target.value })}
+                className="w-auto text-sm"
+              />
+            </label>
+            <label className={label}>
+              <span className="block mb-1">To</span>
+              <Input
+                type="date"
+                value={params.dateTo}
+                aria-invalid={badRange || undefined}
+                onChange={(e) => onChange({ dateTo: e.target.value })}
+                className="w-auto text-sm"
+              />
+            </label>
+          </div>
+          {badRange && (
+            <p
+              role="alert"
+              className="mt-1 text-xs text-red-700 dark:text-red-300"
+            >
+              “From” is after “To”, so nothing can match.
+            </p>
+          )}
         </div>
 
         <fieldset className="text-sm text-gray-700 dark:text-gray-300">
@@ -158,6 +175,6 @@ export default function FilterPanel({ params, onChange }) {
           </div>
         </fieldset>
       </div>
-    </div>
+    </Card>
   );
 }
