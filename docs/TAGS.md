@@ -15,11 +15,11 @@ How posts get their tags, characters and series, and what "reviewed" means. (Rep
 - Characters and series are plain text arrays on the post as before. The vault matches post titles to known names: exact matches are added
   to unreviewed posts, the rest are shown as "Suggested:" chips on the review screen (`post_name_suggestions`).
 
-## Tables (migrations 024, 025)
+## Tables (migrations 024, 025, 027)
 
 | table | what |
 |---|---|
-| `booru_tags` | tag dictionary: the WD vocabulary (id = Danbooru tag id, general + character) and custom tags (id >= 2000000000: `hilichurl`, `voting winner`, ...). `n_posts` = posts where it is active, `hidden` = file-description tags (watermark, artist_name, ...). |
+| `booru_tags` | tag dictionary (migration 027 adds `group_slug`, see `TAG_GROUPS.md`): the WD vocabulary (id = Danbooru tag id, general + character) and custom tags (id >= 2000000000: `hilichurl`, `voting winner`, ...). `n_posts` = posts where it is active, `hidden` = file-description tags (watermark, artist_name, ...). |
 | `post_tags` | one row per (post, tag): `state` s/c/r, `score` (best image x 1000), `n5/n7/n9` (images at >= 0.5 / 0.7 / 0.9), `active`. |
 | `posts.reviewed_at/by` | the reviewed mark. |
 | `post_reviews` | review / unreview / edit / legacy log with what was added and removed. |
@@ -43,7 +43,7 @@ the post page lists all of them.
   (`?from=<search>`) the arrow keys step through those results; opened from `/review` (`?queue=1`) "Looks right" and "Skip" move to the next unreviewed post.
 - **Review** (`/review`): redirects to the next unreviewed post's page (skipped ids are kept per browser tab).
 - Dark mode is wired (`dark:` variants on the new components, class on `<html>`, `localStorage.theme`) but off by default and without a toggle yet.
-- Planned: tags grouped by kind (hair, clothing, pose, ...) on the post page and in Browse, see `TAG_GROUPS.md`.
+- Planned: tags grouped by kind (hair, clothing, body, ...) on the post page and in Browse, see `TAG_GROUPS.md` (the API already sends each tag's `group`).
 
 ## Loading (backend/scripts/load_tags.py)
 
@@ -54,15 +54,16 @@ All idempotent; confirmed / rejected tags and reviewed posts are never overwritt
     python scripts/load_tags.py legacy           # old posts.tags -> confirmed tags, posts reviewed (done once)
     python scripts/load_tags.py names FILE       # `vault prod-export labels`
     python scripts/load_tags.py posts FILE       # `vault prod-export posts`: new posts (thumbnails uploaded first)
+    python scripts/load_tags.py groups           # semantic group of every tag (TAG_GROUPS.md); `vocab` does this too
     python scripts/load_tags.py recount          # active flags and n_posts
 
 Normal operation needs nothing by hand: the patreon-vault worker on the NAS runs a `prodsync` job every hour. It connects with a restricted SSH key
 whose forced command is `backend/scripts/vault_receive.py` (via `deployment-scripts/vault-receive.sh`): it can only ask for the post ids, upload thumbnails
 (converted to WebP here) and run the three loaders. `scripts/sync_prod.sh` in patreon-vault does the same from a dev machine for a big catch-up.
 To revoke the access, delete the `thevault -> vamasubmissions sync` line from `~deploy/.ssh/authorized_keys`.
-
 The vault side (job, config block, state file, tests) is described in patreon-vault `docs/DEPLOY.md`, section "vamasubmissions link". Since 2026-12-12 this
 sync is the only way new VAMA posts reach this site: the dev-machine timers that used to download and import them are retired.
+
 Deploying: `deployment-scripts/deploy-from-local.sh` from the dev machine (push, backup, tracked migrations, build, restart, health check).
 
 Old human tags map to booru names where there is one (`stockings` -> `thighhighs`, `heels` -> `high_heels`; see `LEGACY_TO_BOORU`) and stay
