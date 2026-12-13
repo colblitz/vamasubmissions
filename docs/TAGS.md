@@ -43,7 +43,9 @@ the post page lists all of them.
   The tags sit in a panel that pushes in from the right (a drawer on narrow screens), closed by default. The page is read-only until "Edit tags" is
   pressed (so no accidental clicks); the review queue opens with the panel and edit mode on, and "Looks right" / "Skip" keep them on for the next post.
   In edit mode each tag is a checkbox: ticked = on the post (solid = confirmed, dashed = the tagger's likely guess, kept by "Looks right"); clicking
-  toggles it and is saved at once; names have remove / add controls. Opened from a search (`?from=<search>`) the arrow keys step through those results;
+  only toggles a draft (a tag switched off stays in place, greyed and struck through; one switched on is outlined green; typed-in tags show under "New")
+  until "Save n changes" (or "Looks right", which saves and marks reviewed); Discard drops the draft, and leaving the post asks first. Names have
+  remove / add controls and are saved at once. Opened from a search (`?from=<search>`) the arrow keys step through those results;
   opened from `/review` (`?queue=1`) "Looks right" and "Skip" move to the next unreviewed post.
 - **Review** (`/review`): redirects to the next unreviewed post's page (skipped ids are kept per browser tab).
 - Dark mode is wired (`dark:` variants on the new components, class on `<html>`, `localStorage.theme`) but off by default and without a toggle yet.

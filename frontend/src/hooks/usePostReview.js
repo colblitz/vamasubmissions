@@ -4,21 +4,14 @@ import { useAuth } from "./useAuth";
 import { sortThumbnails } from "../utils/thumbnailSort";
 
 const EMPTY_TAGS = { confirmed: [], likely: [], possible: [], rejected: [] };
-const byWeight = (a, b) => b.w - a.w || a.label.localeCompare(b.label);
 
-function moveTag(tags, item, to) {
-  const next = {};
-  for (const tier of Object.keys(EMPTY_TAGS)) {
-    next[tier] = tags[tier].filter((t) => t.id !== item.id);
-  }
-  next[to] = [...next[to], item].sort(byWeight);
-  return next;
-}
+const TIERS = Object.keys(EMPTY_TAGS);
 
 /**
  * One post and everything a person can do to it: names, tags and the reviewed mark.
- * Changes are applied on the server at once; tag clicks also update the screen right away
- * and are undone by reloading if the server refuses.
+ * Names and the reviewed mark are applied on the server at once. Tag clicks are only a draft
+ * (`draft`: tag id -> wanted on/off where that differs from what is saved, `extra`: tags typed in that
+ * are in none of the lists) until saveTags() / markReviewed() send them in one request.
  */
 export default function usePostReview(postId) {
   const { isGuest } = useAuth();
@@ -34,6 +27,8 @@ export default function usePostReview(postId) {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(0);
+  const [draft, setDraft] = useState({});
+  const [extra, setExtra] = useState([]);
   const current = useRef(postId);
   current.current = postId;
 
@@ -58,6 +53,8 @@ export default function usePostReview(postId) {
     setError("");
     setPost(null);
     setTags(EMPTY_TAGS);
+    setDraft({});
+    setExtra([]);
     (async () => {
       try {
         const [{ data }] = await Promise.all([
@@ -124,26 +121,92 @@ export default function usePostReview(postId) {
     [postId, loadTags],
   );
 
-  /** Tick or untick a tag. `tier` is where the tag is listed now. */
-  const toggleTag = useCallback(
-    (item, tier) => {
-      const checked =
-        tier === "confirmed" || (tier === "likely" && !post?.reviewed);
-      setTags((t) => moveTag(t, item, checked ? "rejected" : "confirmed"));
-      return send(
-        checked ? { tagsRemove: [item.label] } : { tagsAdd: [item.label] },
-      );
-    },
-    [post?.reviewed, send],
+  const savedOn = useCallback(
+    (tier) => tier === "confirmed" || (tier === "likely" && !post?.reviewed),
+    [post?.reviewed],
   );
 
-  const addTag = useCallback(
-    async (label) => {
-      const data = await send({ tagsAdd: [label] });
-      if (data) await loadTags().catch(() => {});
+  /** Tick or untick a tag (a draft until saved). `tier` is where the tag is listed. */
+  const toggleTag = useCallback(
+    (item, tier) => {
+      const saved = savedOn(tier);
+      setDraft((d) => {
+        const now = d[item.id] ?? saved;
+        const next = { ...d };
+        if (!now === saved) delete next[item.id];
+        else next[item.id] = !now;
+        return next;
+      });
     },
-    [send, loadTags],
+    [savedOn],
   );
+
+  /** A tag picked in "Add a tag": switch it on if it is listed, otherwise keep it as a new one. */
+  const addTag = useCallback(
+    (label) => {
+      const key = label.trim().toLowerCase();
+      for (const tier of TIERS) {
+        const item = tags[tier].find((t) => t.label.toLowerCase() === key);
+        if (!item) continue;
+        setDraft((d) => {
+          const next = { ...d };
+          if (savedOn(tier)) delete next[item.id];
+          else next[item.id] = true;
+          return next;
+        });
+        return;
+      }
+      setExtra((list) =>
+        list.some((e) => e.label.toLowerCase() === key)
+          ? list
+          : [...list, { id: `new:${key}`, label: label.trim() }],
+      );
+    },
+    [tags, savedOn],
+  );
+
+  const removeExtra = useCallback(
+    (item) => setExtra((list) => list.filter((e) => e.id !== item.id)),
+    [],
+  );
+
+  const discard = useCallback(() => {
+    setDraft({});
+    setExtra([]);
+  }, []);
+
+  /** Send the draft (and, for "Looks right", keep the tagger's likely tags) in one request. */
+  const commit = useCallback(
+    async (review) => {
+      const add = extra.map((e) => e.label);
+      const remove = [];
+      for (const tier of TIERS) {
+        for (const item of tags[tier]) {
+          const saved = savedOn(tier);
+          const want = draft[item.id] ?? saved;
+          if (
+            want &&
+            (draft[item.id] !== undefined || (review && tier === "likely"))
+          )
+            add.push(item.label);
+          else if (!want && draft[item.id] !== undefined)
+            remove.push(item.label);
+        }
+      }
+      const data = await send(
+        { tagsAdd: add, tagsRemove: remove },
+        review ? true : undefined,
+      );
+      if (!data) return false;
+      setDraft({});
+      setExtra([]);
+      await loadTags().catch(() => {});
+      return true;
+    },
+    [draft, extra, tags, savedOn, send, loadTags],
+  );
+
+  const saveTags = useCallback(() => commit(false), [commit]);
 
   const addName = useCallback(
     (kind, value) =>
@@ -162,19 +225,8 @@ export default function usePostReview(postId) {
     [send],
   );
 
-  /** "Looks right": keep the tagger's likely tags and mark the post reviewed. */
-  const markReviewed = useCallback(async () => {
-    const labels = post?.reviewed ? [] : tags.likely.map((t) => t.label);
-    const data = await send({ tagsAdd: labels }, true);
-    if (data) {
-      setTags((t) => ({
-        ...t,
-        confirmed: [...t.confirmed, ...t.likely].sort(byWeight),
-        likely: [],
-      }));
-    }
-    return !!data;
-  }, [post?.reviewed, tags.likely, send]);
+  /** "Looks right": save the draft, keep the tagger's likely tags and mark the post reviewed. */
+  const markReviewed = useCallback(() => commit(true), [commit]);
 
   const unreview = useCallback(() => send({}, false), [send]);
 
@@ -188,8 +240,14 @@ export default function usePostReview(postId) {
     notFound,
     error,
     saving: pending > 0,
+    draft,
+    extra,
+    dirtyCount: Object.keys(draft).length + extra.length,
     toggleTag,
     addTag,
+    removeExtra,
+    saveTags,
+    discard,
     addName,
     removeName,
     markReviewed,

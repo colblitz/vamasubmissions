@@ -68,9 +68,20 @@ export default function PostPage() {
       .catch(() => {});
   }, [queue, postId, isGuest]);
 
-  const goTo = useCallback(
+  const dirtyRef = useRef(0);
+  dirtyRef.current = review.dirtyCount;
+  const goToRaw = useCallback(
     (n) => n && navigate(`/post/${n.id}?from=${encodeURIComponent(n.from)}`),
     [navigate],
+  );
+  const confirmDiscard = () =>
+    dirtyRef.current === 0 ||
+    window.confirm(
+      `Discard ${dirtyRef.current} unsaved tag change${dirtyRef.current === 1 ? "" : "s"}?`,
+    );
+  const goTo = useCallback(
+    (n) => n && confirmDiscard() && goToRaw(n),
+    [goToRaw],
   );
 
   const goNextUnreviewed = useCallback(async () => {
@@ -90,15 +101,16 @@ export default function PostPage() {
     if (!ok) return;
     keepEditing.current = queue || !!neighbors.next;
     if (queue) goNextUnreviewed();
-    else if (neighbors.next) goTo(neighbors.next);
+    else if (neighbors.next) goToRaw(neighbors.next);
   };
 
   const skip = () => {
+    if (!confirmDiscard()) return;
     keepEditing.current = queue || !!neighbors.next;
     if (queue) {
       setSkipped([...getSkipped(), postId]);
       goNextUnreviewed();
-    } else if (neighbors.next) goTo(neighbors.next);
+    } else if (neighbors.next) goToRaw(neighbors.next);
   };
 
   useEffect(() => {
@@ -144,12 +156,19 @@ export default function PostPage() {
     );
   }
 
-  const keepCount = post.reviewed ? 0 : review.tags.likely.length;
+  const keepCount = post.reviewed
+    ? 0
+    : review.tags.likely.filter((t) => review.draft[t.id] !== false).length;
   const backHref = from !== null ? `/search?${from}` : "/search";
   const images = post.thumbnail_urls || [];
-  const closePanel = () => {
-    setPanel(false);
+  const leaveEditing = () => {
+    if (!confirmDiscard()) return false;
+    review.discard();
     setEditing(false);
+    return true;
+  };
+  const closePanel = () => {
+    if (leaveEditing()) setPanel(false);
   };
   const toggleBtn =
     "inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] rounded-lg text-sm font-semibold";
@@ -166,6 +185,9 @@ export default function PostPage() {
     onLooksRight: looksRight,
     onSkip: skip,
     onUnreview: review.unreview,
+    dirtyCount: review.dirtyCount,
+    onSave: review.saveTags,
+    onDiscard: review.discard,
     readOnly: isGuest,
   };
 
@@ -202,8 +224,11 @@ export default function PostPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setEditing((v) => !v);
-                  setPanel(true);
+                  if (editing) leaveEditing();
+                  else {
+                    setEditing(true);
+                    setPanel(true);
+                  }
                 }}
                 aria-pressed={editing}
                 className={`${toggleBtn} ${
@@ -325,7 +350,10 @@ export default function PostPage() {
               tags={review.tags}
               groups={review.groups}
               reviewed={!!post.reviewed}
+              draft={review.draft}
+              extra={review.extra}
               onToggle={review.toggleTag}
+              onToggleExtra={review.removeExtra}
               onAdd={review.addTag}
               disabled={false}
               readOnly={isGuest || !editing}

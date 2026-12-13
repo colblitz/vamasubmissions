@@ -6,17 +6,29 @@ const GRID = "grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-1";
 const CHIPS = "flex flex-wrap gap-1";
 
 /** One tag as a checkbox row: [x] label  n.  Clicking toggles whether the post has the tag. */
-function TagCell({ item, tier, checked, disabled, readOnly, onToggle }) {
+function TagCell({
+  item,
+  tier,
+  checked,
+  changed = false,
+  disabled,
+  readOnly,
+  onToggle,
+}) {
   const confirmed = tier === "confirmed";
-  const style = confirmed
-    ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-600 dark:border-slate-600"
-    : checked
-      ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-dashed border-slate-400 dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-gray-700"
-      : tier === "rejected"
-        ? "bg-gray-50 dark:bg-gray-900 text-gray-400 dark:text-gray-500 line-through border-transparent hover:bg-gray-100 dark:hover:bg-gray-800"
-        : "bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-gray-700";
+  const style = changed
+    ? checked
+      ? "bg-green-50 dark:bg-green-900/30 text-gray-900 dark:text-gray-100 border-green-600 hover:bg-green-100 dark:hover:bg-green-900/50"
+      : "bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 line-through border-dashed border-gray-300 dark:border-gray-600 hover:bg-gray-200 dark:hover:bg-gray-700"
+    : confirmed
+      ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-600 dark:border-slate-600"
+      : checked
+        ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-dashed border-slate-400 dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-gray-700"
+        : tier === "rejected"
+          ? "bg-gray-50 dark:bg-gray-900 text-gray-400 dark:text-gray-500 line-through border-transparent hover:bg-gray-100 dark:hover:bg-gray-800"
+          : "bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-gray-700";
   const box = checked
-    ? confirmed
+    ? confirmed && !changed
       ? "bg-white text-slate-700 border-white"
       : "bg-green-600 text-white border-green-600"
     : "border-gray-400 dark:border-gray-500";
@@ -24,7 +36,13 @@ function TagCell({ item, tier, checked, disabled, readOnly, onToggle }) {
     item.score != null
       ? `best image ${item.score.toFixed(2)}, ${item.n7} image${item.n7 === 1 ? "" : "s"} at 0.7 or more, on ${item.n_posts} posts`
       : "";
-  const action = readOnly ? "" : checked ? "Click to remove" : "Click to add";
+  const action = readOnly
+    ? ""
+    : changed
+      ? "Unsaved change. Click to undo"
+      : checked
+        ? "Click to remove"
+        : "Click to add";
   if (readOnly) {
     return (
       <span
@@ -73,7 +91,7 @@ function Section({
   hint,
   items,
   tier,
-  reviewed,
+  stateOf,
   disabled,
   readOnly,
   onToggle,
@@ -113,7 +131,7 @@ function Section({
               key={item.id}
               item={item}
               tier={tier}
-              checked={tier === "confirmed" || (tier === "likely" && !reviewed)}
+              {...stateOf(item, tier)}
               disabled={disabled}
               readOnly={readOnly}
               onToggle={onToggle}
@@ -134,14 +152,14 @@ function GroupSection({
   group,
   entries,
   more,
-  reviewed,
+  stateOf,
   disabled,
   readOnly,
   onToggle,
   forceOpen,
 }) {
   const [open, setOpen] = useState(group.slug !== "other");
-  const on = entries.filter((e) => isChecked(e.tier, reviewed)).length;
+  const on = entries.filter((e) => stateOf(e.item, e.tier).checked).length;
   const shown = open || forceOpen;
   return (
     <section className="mb-4">
@@ -167,7 +185,7 @@ function GroupSection({
               key={`${tier}-${item.id}`}
               item={item}
               tier={tier}
-              checked={isChecked(tier, reviewed)}
+              {...stateOf(item, tier)}
               disabled={disabled}
               readOnly={readOnly}
               onToggle={onToggle}
@@ -211,21 +229,31 @@ function ModeSwitch({ mode, onChange }) {
 }
 
 /**
- * All of a post's tags in aligned columns.
+ * All of a post's tags in aligned columns. In edit mode a click only changes a draft: a tag switched off
+ * stays where it is, greyed out and struck through; one switched on is outlined green; tags typed into
+ * "Add a tag" that are in no list show under "New". Nothing is saved until the page's Save / Looks right.
  *  - "On this post": confirmed tags, plus (on a post nobody has reviewed) the tagger's likely ones.
- *    "Looks right" keeps them; click one to take it off.
- *  - "Less likely": the rest of the tagger's guesses; click one to add it.
- *  - "Removed": tags someone took off; click to bring one back.
+ *  - "Less likely": the rest of the tagger's guesses.
+ *  - "Removed": tags someone took off earlier.
  */
 export default function TagGrid({
   tags,
   groups = [],
   reviewed,
+  draft = {},
+  extra = [],
   onToggle,
+  onToggleExtra,
   onAdd,
   disabled,
   readOnly = false,
 }) {
+  // Whether a tag counts as on the post right now (saved state, with the unsaved clicks on top)
+  const stateOf = (item, tier) => {
+    const saved = isChecked(tier, reviewed);
+    const checked = draft[item.id] ?? saved;
+    return { checked, changed: checked !== saved };
+  };
   const [filter, setFilter] = useState("");
   const q = filter.trim().toLowerCase();
   const [mode, setModeState] = useState(() =>
@@ -274,13 +302,23 @@ export default function TagGrid({
       .map((g) => {
         const on = onList.filter((e) => slugOf(e) === g.slug);
         const guesses = guessList.filter((e) => slugOf(e) === g.slug);
-        const entries = open ? [...on, ...guesses] : on;
-        return { group: g, entries, more: open ? 0 : guesses.length };
+        const picked = guesses.filter((e) => draft[e.item.id] === true);
+        const entries = open ? [...on, ...guesses] : [...on, ...picked];
+        return {
+          group: g,
+          entries,
+          more: open ? 0 : guesses.length - picked.length,
+        };
       })
       .filter((g) => g.entries.length > 0);
-  }, [meaning, sections, groups, showGuesses, q]);
+  }, [meaning, sections, groups, showGuesses, q, draft]);
 
-  const onCount = tags.confirmed.length + (reviewed ? 0 : tags.likely.length);
+  const onCount =
+    ["confirmed", "likely", "possible", "rejected"].reduce(
+      (n, tier) =>
+        n + tags[tier].filter((t) => stateOf(t, tier).checked).length,
+      0,
+    ) + extra.length;
   const total =
     tags.confirmed.length +
     tags.likely.length +
@@ -336,6 +374,28 @@ export default function TagGrid({
         </p>
       )}
 
+      {extra.length > 0 && (
+        <section className="mb-4">
+          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
+            New ({extra.length})
+          </h3>
+          <div className={GRID}>
+            {extra.map((item) => (
+              <TagCell
+                key={item.id}
+                item={item}
+                tier="possible"
+                checked
+                changed
+                disabled={disabled}
+                readOnly={false}
+                onToggle={onToggleExtra}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
       {meaning ? (
         grouped.map(({ group, entries, more }) => (
           <GroupSection
@@ -343,7 +403,7 @@ export default function TagGrid({
             group={group}
             entries={entries}
             more={more}
-            reviewed={reviewed}
+            stateOf={stateOf}
             disabled={disabled}
             readOnly={readOnly}
             onToggle={onToggle}
@@ -356,7 +416,7 @@ export default function TagGrid({
             title="Confirmed"
             items={sections.on.confirmed}
             tier="confirmed"
-            reviewed={reviewed}
+            stateOf={stateOf}
             disabled={disabled}
             readOnly={readOnly}
             onToggle={onToggle}
@@ -366,7 +426,7 @@ export default function TagGrid({
             hint="kept by “Looks right”; click one to take it off"
             items={sections.on.likely}
             tier="likely"
-            reviewed={reviewed}
+            stateOf={stateOf}
             disabled={disabled}
             readOnly={readOnly}
             onToggle={onToggle}
@@ -375,7 +435,7 @@ export default function TagGrid({
             title="Other tagger guesses"
             items={sections.maybeLikely}
             tier="likely"
-            reviewed={reviewed}
+            stateOf={stateOf}
             disabled={disabled}
             readOnly={readOnly}
             onToggle={onToggle}
@@ -387,7 +447,7 @@ export default function TagGrid({
             hint="click to add"
             items={sections.possible}
             tier="possible"
-            reviewed={reviewed}
+            stateOf={stateOf}
             disabled={disabled}
             readOnly={readOnly}
             onToggle={onToggle}
@@ -399,7 +459,7 @@ export default function TagGrid({
             hint="click to bring back"
             items={sections.rejected}
             tier="rejected"
-            reviewed={reviewed}
+            stateOf={stateOf}
             disabled={disabled}
             readOnly={readOnly}
             onToggle={onToggle}
