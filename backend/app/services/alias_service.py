@@ -5,6 +5,7 @@ from typing import Dict, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.models.search_analytics import SearchAnalytics
@@ -267,8 +268,17 @@ def get_zero_result_suggestions(
     Returns:
         List of zero-result search suggestions
     """
-    # Refresh materialized view (could be done periodically instead)
-    db.execute(text("REFRESH MATERIALIZED VIEW zero_result_search_suggestions"))
+    # Refresh the materialized view (could be done periodically instead). It needs an exclusive lock, and
+    # the handlers run on the event loop: waiting for a lock held by a request that is itself waiting for
+    # the loop (two of these calls overlapping) used to freeze the whole server. So give up quickly and
+    # read the previous contents.
+    lock_timeout = text("SET LOCAL lock_timeout = '1500ms'")
+    db.execute(lock_timeout)
+    try:
+        db.execute(text("REFRESH MATERIALIZED VIEW zero_result_search_suggestions"))
+    except OperationalError:
+        db.rollback()
+        db.execute(lock_timeout)
 
     # Query materialized view
     query = """
@@ -284,7 +294,11 @@ def get_zero_result_suggestions(
     query += " ORDER BY search_count DESC, last_searched DESC LIMIT :limit"
     params["limit"] = limit
 
-    results = db.execute(text(query), params).fetchall()
+    try:
+        results = db.execute(text(query), params).fetchall()
+    except OperationalError:
+        results = []
+    db.commit()  # lets go of the view's lock now, not when the request is torn down
 
     suggestions = [
         ZeroResultSuggestion(
