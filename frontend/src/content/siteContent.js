@@ -145,22 +145,22 @@ export const siteContent = {
         {
           title: "Searching",
           description:
-            "Use the Search page to find posts by character name, series, or tags. You can also browse by category to discover new content.",
+            "Use the Search page to find posts by title, character, series or tag. Click a name or tag on a card to search for it, and use Filters to leave things out or narrow by date and review status. The Browse tab lists every character, series, tag, month and day.",
         },
         {
           title: "Tags",
           description:
-            'Every post has tags from an automatic tagger that looks at all of its images (the same kind of tags as booru sites). Tags with a solid outline were confirmed by a person; dashed ones are the tagger\'s guesses. The most distinctive tags are shown first; "show all" lists the rest.',
+            "Every post has tags from an automatic tagger that looks at all of its images (the same kind of tags as booru sites). Tags with a solid fill were confirmed by a person; dashed ones are the tagger's guesses. Cards show the most distinctive tags first; a post's page lists them all.",
         },
         {
           title: "Fixing a post",
           description:
-            'Open a post with "Review" or "Edit" and change its characters, series or tags: changes apply right away. You can fix just one thing, or press "Looks right" to say you checked the whole post. Reviewed posts only show the tags a person confirmed.',
+            'Click a post\'s image to open its page: all its images, and its characters, series and tags. Changes apply right away; click a tag to take it off or put it back. You can fix just one thing, or press "Looks right" to say you checked the whole post (it keeps the suggestions that are still ticked). Reviewed posts only show the tags a person confirmed.',
         },
         {
           title: "Review",
           description:
-            "The Review page shows one post at a time that nobody has checked yet. Confirm what the tagger got right, remove what it got wrong, add what is missing, and move on.",
+            'The Review page takes you to a post nobody has checked yet. Take off what the tagger got wrong, add what is missing, press "Looks right", and it moves on to the next one.',
         },
       ],
     },
@@ -169,9 +169,8 @@ export const siteContent = {
     roadmap: {
       heading: "Coming Soon",
       items: [
-        "Value aliases (e.g., FGO → Fate/Grand Order, FF7 → Final Fantasy VII)",
-        "Mobile UX improvements",
-        "Request stats tracking",
+        "Dark mode",
+        "Tags grouped by kind (hair, clothing, pose, …) on the post page and in Browse",
       ],
     },
 

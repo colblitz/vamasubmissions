@@ -96,40 +96,22 @@ export default function AboutPage() {
                   </div>
                 </div>
 
-                {/* Post Modals */}
+                {/* Post page */}
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                    Post Viewer Modals
+                    Post page (opened from search results)
                   </h3>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between items-center py-1">
-                      <span>Close modal</span>
-                      <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono">
-                        ESC
-                      </kbd>
-                    </div>
-                    <div className="flex justify-between items-center py-1">
-                      <span>Previous post/edit</span>
+                      <span>Previous post in the results</span>
                       <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono">
                         ← Left Arrow
                       </kbd>
                     </div>
                     <div className="flex justify-between items-center py-1">
-                      <span>Next post/edit</span>
+                      <span>Next post in the results</span>
                       <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono">
                         → Right Arrow
-                      </kbd>
-                    </div>
-                    <div className="flex justify-between items-center py-1">
-                      <span>Scroll thumbnails up</span>
-                      <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono">
-                        Page Up
-                      </kbd>
-                    </div>
-                    <div className="flex justify-between items-center py-1">
-                      <span>Scroll thumbnails down</span>
-                      <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono">
-                        Page Down
                       </kbd>
                     </div>
                   </div>

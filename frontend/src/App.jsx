@@ -19,10 +19,6 @@ import AliasesPage from "./pages/admin/AliasesPage";
 import StatsPage from "./pages/admin/StatsPage";
 import ActivityPage from "./pages/admin/ActivityPage";
 
-// Test pages
-import LayoutTestPage from "./pages/LayoutTestPage";
-import ColorTestPage from "./pages/ColorTestPage";
-
 // Legacy pages (hidden but preserved)
 // import DashboardPageV2 from './pages/DashboardPageV2';
 // import RequestsPage from './pages/RequestsPage';
@@ -121,24 +117,6 @@ function App() {
               element={
                 <ProtectedRoute requireOwner>
                   <StatsPage />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Test routes */}
-            <Route
-              path="/layout-test"
-              element={
-                <ProtectedRoute>
-                  <LayoutTestPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/color-test"
-              element={
-                <ProtectedRoute>
-                  <ColorTestPage />
                 </ProtectedRoute>
               }
             />
