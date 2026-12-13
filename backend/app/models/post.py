@@ -1,9 +1,11 @@
 """Post model for VAMA's existing Patreon posts."""
 
 from sqlalchemy import ARRAY, Column, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
+from app.utils.thumb_sizes import sizes_for
 
 
 class Post(Base):
@@ -21,6 +23,8 @@ class Post(Base):
     tags = Column(ARRAY(Text), nullable=False, default=[])
     thumbnail_url = Column(Text, nullable=True)
     thumbnail_urls = Column(ARRAY(Text), nullable=False, default=[])
+    # {file name: [width, height]}, see app/utils/thumb_sizes.py
+    thumbnail_dims = Column(JSONB, nullable=False, default=dict, server_default="{}")
 
     # Post import status
     status = Column(String(20), nullable=False, default="published", index=True)
@@ -38,6 +42,11 @@ class Post(Base):
 
     def __repr__(self):
         return f"<Post(id={self.id}, post_id={self.post_id}, title={self.title})>"
+
+    @property
+    def thumbnail_sizes(self):
+        """[width, height] (or None) for each of thumbnail_urls."""
+        return sizes_for(self.thumbnail_urls, self.thumbnail_dims)
 
     @property
     def character_count(self) -> int:

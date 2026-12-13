@@ -2,6 +2,7 @@
 
 import json
 
+from PIL import Image
 from sqlalchemy import text
 
 from app.services import tag_loader
@@ -110,8 +111,16 @@ def test_new_posts_are_inserted_once(db, tmp_path):
     ]
     f = tmp_path / "posts.jsonl"
     f.write_text("\n".join(json.dumps(r) for r in rows))
-    assert tag_loader.publish_new_posts(db, str(f), log=lambda *a: None)["inserted"] == 1
-    assert tag_loader.publish_new_posts(db, str(f), log=lambda *a: None)["inserted"] == 0
+    thumbs = tmp_path / "thumbs"
+    thumbs.mkdir()
+    Image.new("RGB", (360, 480)).save(
+        thumbs / "999000111-t-000-aaaaaaaa.webp"
+    )  # the second is missing
+    kw = {"log": lambda *a: None, "thumb_dir": str(thumbs)}
+    assert tag_loader.publish_new_posts(db, str(f), **kw)["inserted"] == 1
+    assert tag_loader.publish_new_posts(db, str(f), **kw)["inserted"] == 0
+    dims = db.execute(text("SELECT thumbnail_dims FROM posts WHERE post_id = '999000111'")).scalar()
+    assert dims == {"999000111-t-000-aaaaaaaa.webp": [360, 480]}
     row = db.execute(
         text(
             "SELECT status, thumbnail_url, thumbnail_urls, reviewed_at FROM posts WHERE post_id = '999000111'"

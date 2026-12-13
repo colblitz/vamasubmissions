@@ -61,3 +61,14 @@ def blur_urls(thumb_urls: List[str]) -> List[str]:
         if b and b not in out:
             out.append(b)
     return out
+
+
+def blur_with_sizes(thumb_urls: List[str], sizes: List[Optional[List[int]]]):
+    """blur_urls plus the sizes that go with them (a blurred twin has its original's proportions)."""
+    urls, out_sizes = [], []
+    for u, size in zip(thumb_urls or [], sizes or []):
+        b = blur_url(u)
+        if b and b not in urls:
+            urls.append(b)
+            out_sizes.append(size)
+    return urls, out_sizes

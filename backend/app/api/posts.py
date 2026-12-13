@@ -10,7 +10,7 @@ from app.models.user import User
 from app.schemas.post import Post, PostSearchResultOptimized
 from app.services import post_service
 from app.services.user_service import get_current_user, get_viewer
-from app.utils.blur import blur_urls
+from app.utils.blur import blur_urls, blur_with_sizes
 
 router = APIRouter()
 
@@ -223,7 +223,9 @@ async def get_post(
 
     if current_user.is_guest:
         data = Post.model_validate(post)
-        data.thumbnail_urls = blur_urls(data.thumbnail_urls)
+        data.thumbnail_urls, data.thumbnail_sizes = blur_with_sizes(
+            data.thumbnail_urls, data.thumbnail_sizes
+        )
         data.thumbnail_url = data.thumbnail_urls[0] if data.thumbnail_urls else None
         return data
 

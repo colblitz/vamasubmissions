@@ -9,16 +9,18 @@ import io
 import json
 import logging
 import os
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.booru_tag import CUSTOM_TAG_BASE
 from app.services import tag_groups, tag_service
+from app.utils.thumb_sizes import dims_for
 
 logger = logging.getLogger(__name__)
 
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
 VOCAB_CSV = os.path.join(DATA_DIR, "wd_vit_v3_selected_tags.csv")
 HIDE_JSON = os.path.join(DATA_DIR, "booru_hide.json")
@@ -426,11 +428,15 @@ def load_names(db: Session, path: str, log=print) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def publish_new_posts(db: Session, path: str, status: str = "published", log=print) -> dict:
+def publish_new_posts(
+    db: Session, path: str, status: str = "published", log=print, thumb_dir: Optional[str] = None
+) -> dict:
     """Insert the posts of a `vault prod-export posts` file that this site does not have yet.
 
     The thumbnails (<post>-t-NNN-<hash>.webp) must already be in static/thumbnails. They start as
-    unreviewed posts; their tags come from `load_tags.py scores` and their names from `load_names`."""
+    unreviewed posts; their tags come from `load_tags.py scores` and their names from `load_names`.
+    Each post also gets the pixel sizes of its thumbnails (read from `thumb_dir`)."""
+    thumb_dir = thumb_dir or os.environ.get("THUMB_DIR") or os.path.join(BACKEND_DIR, "static", "thumbnails")
     rows = [json.loads(line) for line in open(path)]
     have = {r[0] for r in db.execute(text("SELECT post_id FROM posts"))}
     n = 0
@@ -441,8 +447,9 @@ def publish_new_posts(db: Session, path: str, status: str = "published", log=pri
         db.execute(
             text(
                 "INSERT INTO posts (post_id, title, patreon_url, timestamp, thumbnail_url, thumbnail_urls, status, "
-                "characters, series, tags, created_at, updated_at) VALUES (:pid, :title, :url, :ts, :first, :urls, "
-                ":status, '{}', '{}', '{}', NOW(), NOW()) ON CONFLICT (post_id) DO NOTHING"
+                "characters, series, tags, thumbnail_dims, created_at, updated_at) VALUES (:pid, :title, :url, :ts, "
+                ":first, :urls, :status, '{}', '{}', '{}', CAST(:dims AS jsonb), NOW(), NOW()) "
+                "ON CONFLICT (post_id) DO NOTHING"
             ),
             {
                 "pid": r["post_id"],
@@ -451,6 +458,7 @@ def publish_new_posts(db: Session, path: str, status: str = "published", log=pri
                 "ts": r["published_at"],
                 "first": urls[0],
                 "urls": urls,
+                "dims": json.dumps(dims_for(urls, thumb_dir)),
                 "status": status,
             },
         )

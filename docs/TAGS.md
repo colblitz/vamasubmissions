@@ -97,6 +97,12 @@ edit, review, make requests or see the admin pages. Changing the password signs 
         python scripts/make_blurs.py              # makes them (low priority, a few minutes for ~170k); safe to re-run
 
   `--force` redoes all (after changing the blur; nginx caches `/static/` for 30 days, so rename the directory or expect stale ones).
+- Every post also stores the pixel size of each thumbnail (`posts.thumbnail_dims`, `{file name: [w, h]}`, `app/utils/thumb_sizes.py`). The post API
+  sends them as `thumbnail_sizes`, lined up with `thumbnail_urls` (a blurred twin has its original's proportions, so guests get them too), and the
+  post page uses them to lay the image rows out before the images load. New posts get them in `publish_new_posts`. Existing ones: once per server,
+
+        python scripts/make_sizes.py --check      # how many posts are missing
+        python scripts/make_sizes.py              # fills them (reads image headers only); safe to re-run
 
 ## Tests
 

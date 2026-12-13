@@ -3,6 +3,7 @@
 import re
 
 import pytest
+from sqlalchemy import text
 
 from app.api import auth as auth_api
 from app.core.config import settings
@@ -146,3 +147,24 @@ def test_a_forged_guest_token_is_refused(client, guest):
     assert client.get("/api/posts/search", headers=forged).status_code == 401
     no_gv = {"Authorization": "Bearer " + create_access_token({"guest": True})}
     assert client.get("/api/posts/search", headers=no_gv).status_code == 401
+
+
+def test_post_api_sends_sizes_to_patrons_and_guests(client, guest, patron, db):
+    row = db.execute(
+        text("SELECT id, thumbnail_urls FROM posts WHERE cardinality(thumbnail_urls) > 1 LIMIT 1")
+    ).one()
+    names = [u.rsplit("/", 1)[-1] for u in row.thumbnail_urls]
+    db.execute(
+        text("UPDATE posts SET thumbnail_dims = CAST(:d AS jsonb) WHERE id = :id"),
+        {"d": '{"%s": [300, 400]}' % names[0], "id": row.id},
+    )
+    db.commit()
+    try:
+        for who in (patron, guest):
+            body = client.get(f"/api/posts/{row.id}", headers=who["headers"]).json()
+            assert len(body["thumbnail_sizes"]) == len(body["thumbnail_urls"])
+            assert body["thumbnail_sizes"][0] == [300, 400]
+            assert body["thumbnail_sizes"][1] is None
+    finally:
+        db.execute(text("UPDATE posts SET thumbnail_dims = '{}' WHERE id = :id"), {"id": row.id})
+        db.commit()

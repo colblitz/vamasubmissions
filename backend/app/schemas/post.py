@@ -77,6 +77,7 @@ class Post(PostBase):
     patreon_url: str
     thumbnail_url: Optional[str] = None
     thumbnail_urls: List[str]
+    thumbnail_sizes: List[Optional[List[int]]] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
     character_count: int
