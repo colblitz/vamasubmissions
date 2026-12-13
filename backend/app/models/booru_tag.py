@@ -29,6 +29,7 @@ class BooruTag(Base):
     category = Column(SmallInteger, nullable=False, default=0)  # 0 general, 4 character, 100 custom
     n_posts = Column(Integer, nullable=False, default=0)
     hidden = Column(Boolean, nullable=False, default=False)
+    group_slug = Column(Text)  # semantic group (app/services/tag_groups.py); NULL = other
 
     @property
     def label(self) -> str:

@@ -20,7 +20,7 @@ from app.models.booru_tag import CUSTOM_TAG_BASE, BooruTag, PostReview, PostTag
 from app.models.edit_history import EditHistory
 from app.models.post import Post
 from app.models.user import User
-from app.services import alias_service
+from app.services import alias_service, tag_groups
 from app.utils.validation import normalize_text
 
 logger = logging.getLogger(__name__)
@@ -97,7 +97,9 @@ def create_custom_tag(db: Session, label: str) -> BooruTag:
     if not label or len(label) > 80:
         raise HTTPException(status_code=400, detail="Invalid tag name")
     top = db.query(func.max(BooruTag.id)).scalar() or 0
-    tag = BooruTag(id=max(top, CUSTOM_TAG_BASE - 1) + 1, name=label, category=100)
+    tag = BooruTag(
+        id=max(top, CUSTOM_TAG_BASE - 1) + 1, name=label, category=100, group_slug=tag_groups.group_of(label)
+    )
     db.add(tag)
     db.flush()
     return tag
@@ -250,7 +252,7 @@ def tiers(db: Session, post: Post) -> dict:
     rows = db.execute(
         text(
             """
-            SELECT t.id, t.name, t.category, t.n_posts, pt.state, pt.score, pt.n7
+            SELECT t.id, t.name, t.category, t.n_posts, pt.state, pt.score, pt.n7, t.group_slug
             FROM post_tags pt JOIN booru_tags t ON t.id = pt.tag_id
             WHERE pt.post_id = :pid AND NOT t.hidden
             """
@@ -258,10 +260,11 @@ def tiers(db: Session, post: Post) -> dict:
         {"pid": post.id},
     ).fetchall()
     confirmed, likely, possible, rejected, characters = [], [], [], [], []
-    for tag_id, name, category, n_posts, state, score, n7 in rows:
+    for tag_id, name, category, n_posts, state, score, n7, group in rows:
         item = {
             "id": tag_id,
             "label": name.replace("_", " "),
+            "group": group or "other",
             "score": None if score is None else score / 1000.0,
             "n7": n7,
             "n_posts": n_posts,
@@ -301,6 +304,7 @@ def tiers(db: Session, post: Post) -> dict:
         "likely": sorted(likely, key=by_w),
         "possible": possible[:MAX_POSSIBLE],
         "rejected": sorted(rejected, key=by_w),
+        "groups": tag_groups.group_list(),
         "character_hints": [c["label"] for c in characters[:5]],
         "name_suggestions": names,
     }

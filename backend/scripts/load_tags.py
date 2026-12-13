@@ -8,6 +8,7 @@
   python scripts/load_tags.py names FILE             # names from `vault prod-export labels`
   python scripts/load_tags.py posts FILE             # new posts from `vault prod-export posts` (thumbnails must be uploaded)
   python scripts/load_tags.py publish-pending        # pending posts -> published (they show up unreviewed)
+  python scripts/load_tags.py groups                 # semantic group of every tag (app/data/tag_groups.json + rules)
   python scripts/load_tags.py recount                # n_posts of every tag, active flags of every post
   python scripts/load_tags.py stats
 
@@ -38,6 +39,7 @@ def main():
             "names",
             "posts",
             "publish-pending",
+            "groups",
             "recount",
             "stats",
         ],
@@ -72,6 +74,8 @@ def main():
             ).rowcount
             db.commit()
             print("published", n)
+        elif args.action == "groups":
+            print(tag_loader.assign_groups(db))
         elif args.action == "recount":
             ids = [r[0] for r in db.execute(text("SELECT id FROM posts"))]
             for i in range(0, len(ids), 1000):

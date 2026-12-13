@@ -15,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.booru_tag import CUSTOM_TAG_BASE
-from app.services import tag_service
+from app.services import tag_groups, tag_service
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +101,31 @@ def load_vocabulary(db: Session) -> int:
             rows[i : i + 2000],
         )
     db.commit()
+    assign_groups(db)
     return len(rows)
+
+
+def assign_groups(db: Session, log=print) -> dict:
+    """Set booru_tags.group_slug for every general and custom tag from the map and rules (idempotent).
+    Character tags are not grouped. Prints the most used tags that ended up in 'other'."""
+    rows = db.execute(
+        text("SELECT id, name, n_posts, group_slug FROM booru_tags WHERE category IN (0, 100)")
+    ).fetchall()
+    changes, unmapped, counts = [], [], {}
+    for tag_id, name, n_posts, current in rows:
+        group = tag_groups.group_of(name)
+        counts[group] = counts.get(group, 0) + 1
+        if group != current:
+            changes.append({"id": tag_id, "g": group})
+        if group == "other" and n_posts:
+            unmapped.append((n_posts, name))
+    for i in range(0, len(changes), 2000):
+        db.execute(text("UPDATE booru_tags SET group_slug = :g WHERE id = :id"), changes[i : i + 2000])
+    db.commit()
+    unmapped.sort(reverse=True)
+    if unmapped:
+        log("unmapped, most used first: " + ", ".join(f"{n}:{c}" for c, n in unmapped[:25]))
+    return {"changed": len(changes), "per_group": counts, "unmapped_in_use": len(unmapped)}
 
 
 def _read_export(path: str):
@@ -195,8 +219,8 @@ def _target_for_legacy(
         top = db.execute(text("SELECT COALESCE(MAX(id), 0) FROM booru_tags")).scalar()
         row = max(top, CUSTOM_TAG_BASE - 1) + 1
         db.execute(
-            text("INSERT INTO booru_tags (id, name, category) VALUES (:id, :n, 100)"),
-            {"id": row, "n": custom},
+            text("INSERT INTO booru_tags (id, name, category, group_slug) VALUES (:id, :n, 100, :g)"),
+            {"id": row, "n": custom, "g": tag_groups.group_of(custom)},
         )
     custom_cache[custom] = row
     return row
