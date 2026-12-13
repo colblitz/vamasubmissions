@@ -38,12 +38,13 @@ the post page lists all of them.
 
 - **Search** (`/search`): state lives in the URL (`?q=&character=&tag=&xtag=&no=&reviewed=&from=&to=&page=&sort=&view=browse`). Cards link to the post page;
   the title links to Patreon; clicking a name or tag on a card adds it as a filter.
-- **Post page** (`/post/:id`): the heading has the title (Patreon link), characters / series as chips, and prev / next with "n of N". Images are shown
-  uncropped in masonry columns; tags sit in the side panel. The page is read-only until "Edit tags" is pressed (so no accidental clicks); the
-  review queue opens in edit mode, and "Looks right" / "Skip" keep it on for the next post. In edit mode each tag is a checkbox: ticked = on the post
-  (solid = confirmed, dashed = the tagger's likely guess, kept by "Looks right"); clicking toggles it and is saved at once; names have remove / add
-  controls. Opened from a search (`?from=<search>`) the arrow keys step through those results; opened from `/review` (`?queue=1`) "Looks right" and
-  "Skip" move to the next unreviewed post.
+- **Post page** (`/post/:id`): the heading has the title (Patreon link), characters / series as chips, prev / next with "n of N", a **Tags** button and
+  **Edit tags**. The images fill the width in justified rows (each keeps its aspect ratio; the browser measures them as they load, so rows settle briefly).
+  The tags sit in a panel that pushes in from the right (a drawer on narrow screens), closed by default. The page is read-only until "Edit tags" is
+  pressed (so no accidental clicks); the review queue opens with the panel and edit mode on, and "Looks right" / "Skip" keep them on for the next post.
+  In edit mode each tag is a checkbox: ticked = on the post (solid = confirmed, dashed = the tagger's likely guess, kept by "Looks right"); clicking
+  toggles it and is saved at once; names have remove / add controls. Opened from a search (`?from=<search>`) the arrow keys step through those results;
+  opened from `/review` (`?queue=1`) "Looks right" and "Skip" move to the next unreviewed post.
 - **Review** (`/review`): redirects to the next unreviewed post's page (skipped ids are kept per browser tab).
 - Dark mode is wired (`dark:` variants on the new components, class on `<html>`, `localStorage.theme`) but off by default and without a toggle yet.
 - Tags are grouped by kind (hair, clothing, body, ...) on the post page ("Group by: Meaning / Confidence") and in Browse > Tags (group chips); see `TAG_GROUPS.md`.
