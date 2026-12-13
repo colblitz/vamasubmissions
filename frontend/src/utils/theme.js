@@ -1,5 +1,6 @@
-// The theme is "light", "dark" or "system" (follow the OS). It is kept in localStorage "theme" ("system" = no
-// entry); ?theme=dark / ?theme=light is applied once. index.html sets the class before the first paint.
+// The theme is "light" or "dark"; until one is chosen it follows the OS ("system", no localStorage entry);
+// the toggle only offers light and dark.
+// It is kept in localStorage "theme"; ?theme=dark / ?theme=light is applied once. index.html sets the class before the first paint.
 const KEY = "theme";
 const listeners = new Set();
 const media = () => window.matchMedia("(prefers-color-scheme: dark)");

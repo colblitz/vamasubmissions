@@ -80,11 +80,3 @@ export function MoonIcon({ className = "w-5 h-5" }) {
     </svg>
   );
 }
-
-export function MonitorIcon({ className = "w-5 h-5" }) {
-  return (
-    <svg className={className} {...base}>
-      <path d="M4 5h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM8 21h8M12 17v4" />
-    </svg>
-  );
-}

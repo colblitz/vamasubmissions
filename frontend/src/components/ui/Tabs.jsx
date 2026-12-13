@@ -34,7 +34,7 @@ export default function Tabs({
       <div
         role="tablist"
         aria-label={label}
-        className="flex overflow-x-auto"
+        className="flex overflow-x-auto -mb-px"
         onKeyDown={onKeyDown}
       >
         {tabs.map((t) => {
@@ -50,7 +50,7 @@ export default function Tabs({
               aria-controls={`${idPrefix}-panel`}
               tabIndex={active ? 0 : -1}
               onClick={() => onChange(t.id)}
-              className={`px-4 sm:px-5 py-3 font-medium min-h-[44px] whitespace-nowrap border-b-2 -mb-px transition-colors ${
+              className={`px-4 sm:px-5 py-3 font-medium min-h-[44px] whitespace-nowrap border-b-2 transition-colors ${
                 active
                   ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400"
                   : "text-gray-600 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-gray-100"

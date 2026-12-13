@@ -11,6 +11,7 @@ const FIELDS = [
     exclude: "excludeCharacters",
     placeholder: "Add a character…",
     no: "noCharacters",
+    accent: "border-red-700 dark:border-red-500",
   },
   {
     kind: "series",
@@ -19,6 +20,7 @@ const FIELDS = [
     exclude: "excludeSeries",
     placeholder: "Add a series…",
     no: "noSeries",
+    accent: "border-orange-300 dark:border-orange-400/70",
   },
   {
     kind: "tags",
@@ -27,6 +29,7 @@ const FIELDS = [
     exclude: "excludeTags",
     placeholder: "Add a tag…",
     no: "noTags",
+    accent: "border-slate-600 dark:border-slate-400",
   },
 ];
 
@@ -76,12 +79,21 @@ function Row({ field, params, onChange }) {
     if (!params[key].includes(value))
       onChange({ [key]: [...params[key], value] });
   };
+  const active = params[field.include].length + params[field.exclude].length;
   return (
-    <div>
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+    <section
+      aria-label={field.label}
+      className={`rounded-lg border-l-4 ${field.accent} bg-gray-50 dark:bg-gray-900/60 p-3 space-y-2`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
           {field.label}
-        </div>
+          {active > 0 && (
+            <span className="ml-2 text-xs font-medium rounded-full px-2 py-0.5 bg-blue-600 text-white">
+              {active}
+            </span>
+          )}
+        </h3>
         <Mode field={field} exclude={exclude} onChange={setExclude} />
       </div>
       <Autocomplete
@@ -94,7 +106,7 @@ function Row({ field, params, onChange }) {
             : field.placeholder
         }
       />
-    </div>
+    </section>
   );
 }
 
@@ -104,11 +116,17 @@ export default function FilterPanel({ params, onChange }) {
     params.dateFrom && params.dateTo && params.dateFrom > params.dateTo;
   const label = "text-sm font-medium text-gray-700 dark:text-gray-300";
   return (
-    <Card className="mt-3 space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <Card className="mt-3 space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         {FIELDS.map((f) => (
           <Row key={f.kind} field={f} params={params} onChange={onChange} />
         ))}
+      </div>
+
+      <div className="border-t border-gray-200 dark:border-gray-700 pt-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
+          More filters
+        </h3>
       </div>
 
       <div className="flex flex-wrap items-start gap-x-6 gap-y-3">

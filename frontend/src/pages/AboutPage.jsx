@@ -115,9 +115,15 @@ export default function AboutPage() {
                 {/* Post page */}
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
-                    Post page (opened from search results)
+                    Post page
                   </h3>
                   <div className="space-y-2 text-sm">
+                    <div className="flex justify-between items-center py-1">
+                      <span>Show or hide the tags panel</span>
+                      <kbd className="px-2 py-1 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded text-xs font-mono">
+                        T
+                      </kbd>
+                    </div>
                     <div className="flex justify-between items-center py-1">
                       <span>Previous post in the results</span>
                       <kbd className="px-2 py-1 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded text-xs font-mono">

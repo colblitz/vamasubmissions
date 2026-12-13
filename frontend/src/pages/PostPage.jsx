@@ -93,6 +93,19 @@ export default function PostPage() {
     [goToRaw, confirmDiscard],
   );
 
+  const leaveEditing = useCallback(async () => {
+    if (!(await confirmDiscard())) return false;
+    review.discard();
+    setEditing(false);
+    return true;
+  }, [confirmDiscard, review]);
+  const closePanel = useCallback(async () => {
+    if (await leaveEditing()) setPanel(false);
+  }, [leaveEditing]);
+  const togglePanel = useCallback(() => {
+    if (panel) closePanel();
+    else setPanel(true);
+  }, [panel, closePanel]);
   const goNextUnreviewed = useCallback(async () => {
     try {
       const { data } = await api.get("/api/review/next", {
@@ -134,10 +147,11 @@ export default function PostPage() {
         return;
       if (e.key === "ArrowLeft" && nav?.prev) goTo(nav.prev);
       else if (e.key === "ArrowRight" && nav?.next) goTo(nav.next);
+      else if (e.key === "t" || e.key === "T") togglePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [nav, goTo]);
+  }, [nav, goTo, togglePanel]);
 
   if (review.notFound) {
     return (
@@ -169,15 +183,6 @@ export default function PostPage() {
     : review.tags.likely.filter((t) => review.draft[t.id] !== false).length;
   const backHref = from !== null ? `/search?${from}` : "/search";
   const images = post.images || [];
-  const leaveEditing = async () => {
-    if (!(await confirmDiscard())) return false;
-    review.discard();
-    setEditing(false);
-    return true;
-  };
-  const closePanel = async () => {
-    if (await leaveEditing()) setPanel(false);
-  };
   const toggleBtn =
     "inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] rounded-lg text-sm font-semibold";
   const actionProps = {
@@ -218,8 +223,10 @@ export default function PostPage() {
             />
             <button
               type="button"
-              onClick={() => (panel ? closePanel() : setPanel(true))}
+              onClick={togglePanel}
               aria-pressed={panel}
+              aria-keyshortcuts="t"
+              title="Show or hide the tags (T)"
               className={`${toggleBtn} ${
                 panel
                   ? "bg-slate-700 text-white hover:bg-slate-800 dark:bg-slate-600"
@@ -227,6 +234,9 @@ export default function PostPage() {
               }`}
             >
               Tags
+              <kbd className="hidden xl:inline font-sans text-xs px-1 rounded bg-black/10 dark:bg-white/10">
+                T
+              </kbd>
             </button>
             {!isGuest && (
               <button

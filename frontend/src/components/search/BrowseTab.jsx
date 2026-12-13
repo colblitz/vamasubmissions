@@ -262,7 +262,7 @@ export default function BrowseTab({ onSelectItem }) {
       <div id="browse-panel" role="tabpanel" className="space-y-3">
         {activeSubTab === "tags" && tagGroups.length > 0 && (
           <div
-            className="flex gap-1.5 overflow-x-auto pb-1"
+            className="flex gap-1.5 overflow-x-auto py-1 px-1 -mx-1"
             role="radiogroup"
             aria-label="Tag group"
           >
