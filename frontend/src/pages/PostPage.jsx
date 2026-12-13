@@ -68,20 +68,22 @@ export default function PostPage() {
       .catch(() => {});
   }, [queue, postId, isGuest]);
 
-  const dirtyRef = useRef(0);
-  dirtyRef.current = review.dirtyCount;
+  const dirty = review.dirtyCount;
   const goToRaw = useCallback(
     (n) => n && navigate(`/post/${n.id}?from=${encodeURIComponent(n.from)}`),
     [navigate],
   );
-  const confirmDiscard = () =>
-    dirtyRef.current === 0 ||
-    window.confirm(
-      `Discard ${dirtyRef.current} unsaved tag change${dirtyRef.current === 1 ? "" : "s"}?`,
-    );
+  const confirmDiscard = useCallback(
+    () =>
+      dirty === 0 ||
+      window.confirm(
+        `Discard ${dirty} unsaved tag change${dirty === 1 ? "" : "s"}?`,
+      ),
+    [dirty],
+  );
   const goTo = useCallback(
     (n) => n && confirmDiscard() && goToRaw(n),
-    [goToRaw],
+    [goToRaw, confirmDiscard],
   );
 
   const goNextUnreviewed = useCallback(async () => {
