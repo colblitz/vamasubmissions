@@ -12,17 +12,19 @@ import usePostNeighbors from "../hooks/usePostNeighbors";
 import PostActions, { PostNav } from "../components/post/PostActions";
 import NamesEditor, { NameChips } from "../components/post/NamesEditor";
 import TagGrid from "../components/post/TagGrid";
+import JustifiedGallery from "../components/post/JustifiedGallery";
 import {
   ExternalIcon,
   ChevronIcon,
   CheckIcon,
+  CloseIcon,
 } from "../components/common/icons";
 import { getSkipped, setSkipped } from "../utils/reviewQueue";
 
 /**
- * One post, for looking at and for reviewing: all its images on the left, tags on the right, names and
- * previous / next in the heading. Nothing can be changed until "Edit" is pressed (the review queue
- * starts in edit mode).
+ * One post, for looking at and for reviewing: its images in justified rows, names and previous / next
+ * in the heading, and the tags in a panel that slides in from the right (a drawer on narrow screens).
+ * Nothing can be changed until "Edit tags" is pressed (the review queue starts in edit mode).
  *
  * Opened from the search results (/post/:id?from=<the search>) it steps through those results with
  * the arrow keys; opened from the Review queue (?queue=1) it moves on to the next post nobody has reviewed.
@@ -38,15 +40,15 @@ export default function PostPage() {
   const review = usePostReview(postId);
   const neighbors = usePostNeighbors(postId, queue ? null : from);
   const nav = from !== null && !queue ? neighbors : null;
-  const [mobileTab, setMobileTab] = useState("images");
+  const [panel, setPanel] = useState(queue);
   const [progress, setProgress] = useState(null);
   const [editing, setEditing] = useState(queue);
   const keepEditing = useRef(false);
   const { post } = review;
 
   useEffect(() => {
-    setMobileTab("images");
     setEditing(queue || keepEditing.current);
+    if (queue || keepEditing.current) setPanel(true);
     keepEditing.current = false;
     window.scrollTo(0, 0);
   }, [postId, queue]);
@@ -145,12 +147,12 @@ export default function PostPage() {
   const keepCount = post.reviewed ? 0 : review.tags.likely.length;
   const backHref = from !== null ? `/search?${from}` : "/search";
   const images = post.thumbnail_urls || [];
-  const tabBtn = (name) =>
-    `flex-1 min-h-[44px] text-sm font-medium border-b-2 ${
-      mobileTab === name
-        ? "border-blue-600 text-blue-700 dark:text-blue-400 dark:border-blue-400"
-        : "border-transparent text-gray-600 dark:text-gray-400"
-    }`;
+  const closePanel = () => {
+    setPanel(false);
+    setEditing(false);
+  };
+  const toggleBtn =
+    "inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] rounded-lg text-sm font-semibold";
   const actionProps = {
     post,
     keepCount,
@@ -168,7 +170,7 @@ export default function PostPage() {
   };
 
   return (
-    <div className="pb-24 lg:pb-0">
+    <div className={nav ? "pb-20 lg:pb-0" : ""}>
       <div className="mb-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link
@@ -184,12 +186,27 @@ export default function PostPage() {
               onPrev={() => goTo(neighbors.prev)}
               onNext={() => goTo(neighbors.next)}
             />
+            <button
+              type="button"
+              onClick={() => (panel ? closePanel() : setPanel(true))}
+              aria-pressed={panel}
+              className={`${toggleBtn} ${
+                panel
+                  ? "bg-slate-700 text-white hover:bg-slate-800 dark:bg-slate-600"
+                  : "bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 hover:bg-gray-300 dark:hover:bg-gray-600"
+              }`}
+            >
+              Tags
+            </button>
             {!isGuest && (
               <button
                 type="button"
-                onClick={() => setEditing((v) => !v)}
+                onClick={() => {
+                  setEditing((v) => !v);
+                  setPanel(true);
+                }}
                 aria-pressed={editing}
-                className={`inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-lg text-sm font-semibold ${
+                className={`${toggleBtn} ${
                   editing
                     ? "bg-slate-700 text-white hover:bg-slate-800 dark:bg-slate-600"
                     : "bg-blue-600 text-white hover:bg-blue-700"
@@ -206,7 +223,7 @@ export default function PostPage() {
             )}
           </div>
         </div>
-        <h1 className="mt-2 text-2xl font-bold text-gray-900 dark:text-gray-100 min-w-0">
+        <h1 className="mt-2 text-xl font-bold text-gray-900 dark:text-gray-100 min-w-0">
           <a
             href={post.patreon_url}
             target="_blank"
@@ -221,7 +238,7 @@ export default function PostPage() {
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <NameChips post={post} />
           {post.timestamp && (
-            <span className="text-sm text-gray-500 dark:text-gray-400">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
               {new Date(post.timestamp).toLocaleDateString()}
             </span>
           )}
@@ -253,87 +270,67 @@ export default function PostPage() {
         </div>
       )}
 
-      <div
-        className="lg:hidden flex border-b border-gray-200 dark:border-gray-700 mb-4"
-        role="tablist"
-      >
-        <button
-          role="tab"
-          aria-selected={mobileTab === "images"}
-          className={tabBtn("images")}
-          onClick={() => setMobileTab("images")}
-        >
-          Images ({images.length})
-        </button>
-        <button
-          role="tab"
-          aria-selected={mobileTab === "review"}
-          className={tabBtn("review")}
-          onClick={() => setMobileTab("review")}
-        >
-          Tags
-        </button>
-      </div>
-
-      <div className="grid lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] gap-6 items-start">
-        <section
-          className={`${mobileTab === "images" ? "" : "hidden"} lg:block`}
-          aria-label="Images"
-        >
-          <div className="hidden lg:block text-sm text-gray-600 dark:text-gray-400 mb-2">
-            {images.length} image{images.length === 1 ? "" : "s"}
-          </div>
+      <div className="flex items-start">
+        <section className="flex-1 min-w-0" aria-label="Images">
           {images.length === 0 ? (
             <p className="text-gray-500">No preview images.</p>
           ) : (
-            <div className="columns-2 sm:columns-3 gap-2">
-              {images.map((url, i) => (
-                <a
-                  key={url}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block bg-gray-200 dark:bg-gray-700 rounded overflow-hidden mb-2 break-inside-avoid"
-                >
-                  <img
-                    src={url}
-                    alt={`${post.title}, image ${i + 1}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-auto block hover:opacity-90"
-                  />
-                </a>
-              ))}
-            </div>
+            <JustifiedGallery urls={images} alt={post.title} />
           )}
         </section>
 
+        {panel && (
+          <button
+            type="button"
+            aria-label="Close tags"
+            onClick={closePanel}
+            className="lg:hidden fixed inset-0 z-30 bg-black/40"
+          />
+        )}
         <aside
           key={postId}
           aria-label="Tags"
-          className={`${mobileTab === "review" ? "" : "hidden"} lg:block lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1`}
+          aria-hidden={!panel}
+          className={`fixed inset-y-0 right-0 z-40 w-full max-w-sm bg-gray-100 dark:bg-gray-900 shadow-xl transition-[transform,width,visibility] duration-200 lg:z-auto lg:overflow-hidden lg:max-w-none lg:shadow-none lg:translate-x-0 lg:sticky lg:top-4 lg:shrink-0 lg:self-start ${
+            panel
+              ? "translate-x-0 lg:w-[420px]"
+              : "translate-x-full invisible lg:w-0"
+          }`}
         >
-          <PostActions variant="panel" {...actionProps} />
-          {editing && !isGuest && (
-            <NamesEditor
-              post={post}
-              suggestions={review.suggestions}
-              hints={review.hints}
-              onAdd={review.addName}
-              onRemove={review.removeName}
+          <div className="h-full overflow-y-auto p-4 lg:p-0 lg:pl-4 lg:w-[420px] lg:max-h-[calc(100vh-2rem)]">
+            <div className="flex items-center justify-between mb-2 lg:hidden">
+              <span className="text-sm font-semibold">Tags</span>
+              <button
+                type="button"
+                onClick={closePanel}
+                aria-label="Close tags"
+                className="p-2 -m-2"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <PostActions variant="panel" {...actionProps} />
+            {editing && !isGuest && (
+              <NamesEditor
+                post={post}
+                suggestions={review.suggestions}
+                hints={review.hints}
+                onAdd={review.addName}
+                onRemove={review.removeName}
+                disabled={false}
+                readOnly={false}
+              />
+            )}
+            <TagGrid
+              tags={review.tags}
+              groups={review.groups}
+              reviewed={!!post.reviewed}
+              onToggle={review.toggleTag}
+              onAdd={review.addTag}
               disabled={false}
-              readOnly={false}
+              readOnly={isGuest || !editing}
             />
-          )}
-          <TagGrid
-            tags={review.tags}
-            groups={review.groups}
-            reviewed={!!post.reviewed}
-            onToggle={review.toggleTag}
-            onAdd={review.addTag}
-            disabled={false}
-            readOnly={isGuest || !editing}
-          />
+          </div>
         </aside>
       </div>
 

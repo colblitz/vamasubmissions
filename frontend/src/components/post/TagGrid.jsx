@@ -2,8 +2,8 @@ import { useState, useMemo } from "react";
 import Autocomplete from "../common/Autocomplete";
 import { CheckIcon } from "../common/icons";
 
-const GRID = "grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5";
-const CHIPS = "flex flex-wrap gap-1.5";
+const GRID = "grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-1";
+const CHIPS = "flex flex-wrap gap-1";
 
 /** One tag as a checkbox row: [x] label  n.  Clicking toggles whether the post has the tag. */
 function TagCell({ item, tier, checked, disabled, readOnly, onToggle }) {
@@ -29,7 +29,7 @@ function TagCell({ item, tier, checked, disabled, readOnly, onToggle }) {
     return (
       <span
         title={`${item.label}${detail ? ` - ${detail}` : ""}`}
-        className={`inline-block max-w-full truncate px-2.5 py-1 rounded-md border text-sm ${
+        className={`inline-block max-w-full truncate px-2 py-0.5 rounded-md border text-xs ${
           confirmed
             ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-600 dark:border-slate-600"
             : "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-dashed border-slate-400 dark:border-slate-500"
@@ -47,20 +47,20 @@ function TagCell({ item, tier, checked, disabled, readOnly, onToggle }) {
       disabled={disabled || readOnly}
       onClick={() => onToggle(item, tier)}
       title={`${item.label}${detail ? ` - ${detail}` : ""}${action ? `. ${action}` : ""}`}
-      className={`flex items-center gap-2 px-2.5 py-1 min-h-[40px] rounded-md border text-sm text-left transition-colors ${
+      className={`flex items-center gap-1.5 px-2 py-0.5 min-h-[30px] rounded-md border text-xs text-left transition-colors ${
         readOnly ? "cursor-default" : "disabled:opacity-60"
       } ${style}`}
     >
       <span
-        className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center ${box}`}
+        className={`w-3.5 h-3.5 shrink-0 rounded border flex items-center justify-center ${box}`}
       >
-        {checked && <CheckIcon className="w-3 h-3" />}
+        {checked && <CheckIcon className="w-2.5 h-2.5" />}
       </span>
       <span className="flex-1 min-w-0 leading-tight break-words line-clamp-2">
         {item.label}
       </span>
       {tier !== "confirmed" && item.n7 != null && (
-        <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400 shrink-0">
+        <span className="text-[10px] tabular-nums text-gray-500 dark:text-gray-400 shrink-0">
           {item.n7}
         </span>
       )}

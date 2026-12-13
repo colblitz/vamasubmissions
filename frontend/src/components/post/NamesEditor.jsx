@@ -35,7 +35,7 @@ function NameBlock({
           <span
             key={v}
             style={STYLES[kind]}
-            className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded text-sm max-w-full"
+            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-0.5 rounded text-xs max-w-full"
           >
             <span className="truncate">{v}</span>
             {readOnly ? (
@@ -66,7 +66,7 @@ function NameBlock({
               disabled={disabled}
               onClick={() => onAdd(kind, v)}
               title="Add this name to the post"
-              className="px-2 py-1 rounded text-sm border border-dashed border-slate-400 dark:border-slate-500 text-slate-700 dark:text-slate-200 hover:bg-green-50 dark:hover:bg-green-900/30 disabled:opacity-50"
+              className="px-2 py-0.5 rounded text-xs border border-dashed border-slate-400 dark:border-slate-500 text-slate-700 dark:text-slate-200 hover:bg-green-50 dark:hover:bg-green-900/30 disabled:opacity-50"
             >
               + {v}
             </button>
@@ -98,7 +98,7 @@ export function NameChips({ post }) {
     <span
       key={`${kind}-${v}`}
       style={STYLES[kind]}
-      className="inline-block px-2.5 py-1 rounded text-sm max-w-full truncate"
+      className="inline-block px-2 py-0.5 rounded text-xs max-w-full truncate"
     >
       {v}
     </span>
@@ -122,7 +122,7 @@ export default function NamesEditor({
   readOnly = false,
 }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+    <div className="grid grid-cols-1 gap-3 mb-4">
       <NameBlock
         kind="characters"
         title="Characters"
