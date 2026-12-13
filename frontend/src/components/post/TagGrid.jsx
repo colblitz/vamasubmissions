@@ -1,0 +1,236 @@
+import { useState, useMemo } from "react";
+import Autocomplete from "../common/Autocomplete";
+import { CheckIcon } from "../common/icons";
+
+const GRID = "grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5";
+
+/** One tag as a checkbox row: [x] label  n.  Clicking toggles whether the post has the tag. */
+function TagCell({ item, tier, checked, disabled, onToggle }) {
+  const confirmed = tier === "confirmed";
+  const style = confirmed
+    ? "bg-slate-700 text-white border-slate-700 dark:bg-slate-600 dark:border-slate-600"
+    : checked
+      ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-dashed border-slate-400 dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-gray-700"
+      : tier === "rejected"
+        ? "bg-gray-50 dark:bg-gray-900 text-gray-400 dark:text-gray-500 line-through border-transparent hover:bg-gray-100 dark:hover:bg-gray-800"
+        : "bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-gray-700";
+  const box = checked
+    ? confirmed
+      ? "bg-white text-slate-700 border-white"
+      : "bg-green-600 text-white border-green-600"
+    : "border-gray-400 dark:border-gray-500";
+  const detail =
+    item.score != null
+      ? `best image ${item.score.toFixed(2)}, ${item.n7} image${item.n7 === 1 ? "" : "s"} at 0.7 or more, on ${item.n_posts} posts`
+      : "";
+  const action = checked ? "Click to remove" : "Click to add";
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onToggle(item, tier)}
+      title={`${item.label}${detail ? ` - ${detail}` : ""}. ${action}`}
+      className={`flex items-center gap-2 px-2.5 py-1 min-h-[40px] rounded-md border text-sm text-left transition-colors disabled:opacity-60 ${style}`}
+    >
+      <span
+        className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center ${box}`}
+      >
+        {checked && <CheckIcon className="w-3 h-3" />}
+      </span>
+      <span className="flex-1 min-w-0 leading-tight break-words line-clamp-2">
+        {item.label}
+      </span>
+      {tier !== "confirmed" && item.n7 != null && (
+        <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400 shrink-0">
+          {item.n7}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function Section({
+  title,
+  hint,
+  items,
+  tier,
+  reviewed,
+  disabled,
+  onToggle,
+  collapsible = false,
+  forceOpen = false,
+}) {
+  const [open, setOpen] = useState(!collapsible);
+  if (items.length === 0) return null;
+  const shown = open || forceOpen;
+  return (
+    <section className="mb-4">
+      <div className="flex items-baseline gap-2 mb-1.5">
+        {collapsible ? (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={shown}
+            className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white min-h-[32px]"
+          >
+            {shown ? "▾" : "▸"} {title} ({items.length})
+          </button>
+        ) : (
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
+            {title} ({items.length})
+          </h3>
+        )}
+        {hint && shown && (
+          <span className="text-xs text-gray-500 dark:text-gray-400">
+            {hint}
+          </span>
+        )}
+      </div>
+      {shown && (
+        <div className={GRID}>
+          {items.map((item) => (
+            <TagCell
+              key={item.id}
+              item={item}
+              tier={tier}
+              checked={tier === "confirmed" || (tier === "likely" && !reviewed)}
+              disabled={disabled}
+              onToggle={onToggle}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * All of a post's tags in aligned columns.
+ *  - "On this post": confirmed tags, plus (on a post nobody has reviewed) the tagger's likely ones.
+ *    "Looks right" keeps them; click one to take it off.
+ *  - "Less likely": the rest of the tagger's guesses; click one to add it.
+ *  - "Removed": tags someone took off; click to bring one back.
+ */
+export default function TagGrid({ tags, reviewed, onToggle, onAdd, disabled }) {
+  const [filter, setFilter] = useState("");
+  const q = filter.trim().toLowerCase();
+
+  const sections = useMemo(() => {
+    const keep = (list) =>
+      q ? list.filter((t) => t.label.toLowerCase().includes(q)) : list;
+    // A reviewed post only has its confirmed tags; what the tagger guessed on top moves down
+    const on = reviewed
+      ? { confirmed: keep(tags.confirmed), likely: [] }
+      : { confirmed: keep(tags.confirmed), likely: keep(tags.likely) };
+    const maybeLikely = reviewed ? keep(tags.likely) : [];
+    return {
+      on,
+      maybeLikely,
+      possible: keep(tags.possible),
+      rejected: keep(tags.rejected),
+    };
+  }, [tags, reviewed, q]);
+
+  const onCount = tags.confirmed.length + (reviewed ? 0 : tags.likely.length);
+  const total =
+    tags.confirmed.length +
+    tags.likely.length +
+    tags.possible.length +
+    tags.rejected.length;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+          Tags{" "}
+          <span className="font-normal text-gray-500">
+            ({onCount} on this post)
+          </span>
+        </h2>
+        {total > 12 && (
+          <input
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Filter tags…"
+            aria-label="Filter tags"
+            className="ml-auto w-44 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 min-h-[36px]"
+          />
+        )}
+      </div>
+
+      {onCount === 0 && !q && (
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+          No tags on this post yet.
+        </p>
+      )}
+
+      <Section
+        title="Confirmed"
+        items={sections.on.confirmed}
+        tier="confirmed"
+        reviewed={reviewed}
+        disabled={disabled}
+        onToggle={onToggle}
+      />
+      <Section
+        title="Suggested by the tagger"
+        hint="kept by “Looks right”; click one to take it off"
+        items={sections.on.likely}
+        tier="likely"
+        reviewed={reviewed}
+        disabled={disabled}
+        onToggle={onToggle}
+      />
+      <Section
+        title="Other tagger guesses"
+        items={sections.maybeLikely}
+        tier="likely"
+        reviewed={reviewed}
+        disabled={disabled}
+        onToggle={onToggle}
+        collapsible
+        forceOpen={!!q}
+      />
+      <Section
+        title="Less likely"
+        hint="click to add"
+        items={sections.possible}
+        tier="possible"
+        reviewed={reviewed}
+        disabled={disabled}
+        onToggle={onToggle}
+        collapsible
+        forceOpen={!!q}
+      />
+      <Section
+        title="Removed"
+        hint="click to bring back"
+        items={sections.rejected}
+        tier="rejected"
+        reviewed={reviewed}
+        disabled={disabled}
+        onToggle={onToggle}
+        collapsible
+        forceOpen={!!q}
+      />
+
+      <div className="mt-2">
+        <div className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300 mb-1">
+          Add a tag
+        </div>
+        <Autocomplete
+          kind="tags"
+          allTags
+          minChars={2}
+          allowFreeText={false}
+          placeholder="Type to find a tag…"
+          disabled={disabled}
+          onPick={onAdd}
+        />
+      </div>
+    </div>
+  );
+}

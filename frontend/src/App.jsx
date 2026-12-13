@@ -11,6 +11,7 @@ import CallbackPage from "./pages/CallbackPage";
 import SearchPage from "./pages/SearchPage";
 import CommunityRequestsPage from "./pages/CommunityRequestsPage";
 import ReviewPage from "./pages/ReviewPage";
+import PostPage from "./pages/PostPage";
 import AboutPage from "./pages/AboutPage";
 
 // Admin pages
@@ -67,6 +68,15 @@ function App() {
               element={
                 <ProtectedRoute>
                   <CommunityRequestsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/post/:id"
+              element={
+                <ProtectedRoute>
+                  <PostPage />
                 </ProtectedRoute>
               }
             />
