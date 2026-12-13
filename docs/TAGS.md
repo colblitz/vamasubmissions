@@ -30,8 +30,20 @@ A tag is **likely** when it scores >= 0.7 on at least 2 images or >= 0.95 on one
 
 ## Display order
 
-Confirmed tags first, then the most distinctive: `ln(published posts / max(posts with the tag, 20)) * min(n7, 8) / 8`. The card shows the first 10
-and "show all N". Tags on most posts (1girl, solo, breasts) therefore end up behind the button.
+Confirmed tags first, then the most distinctive: `ln(published posts / max(posts with the tag, 20)) * min(n7, 8) / 8`. Tags on most posts
+(1girl, solo, breasts) therefore end up last. A search card shows the first 8 plus a "+N" count (`CARD_TAGS` in `PostCard.jsx`; the API sends 10);
+the post page lists all of them.
+
+## Screens
+
+- **Search** (`/search`): state lives in the URL (`?q=&character=&tag=&xtag=&no=&reviewed=&from=&to=&page=&sort=&view=browse`). Cards link to the post page;
+  the title links to Patreon; clicking a name or tag on a card adds it as a filter.
+- **Post page** (`/post/:id`): all images, characters / series, and the tags in an aligned grid. Each tag is a checkbox: ticked = on the post
+  (solid = confirmed, dashed = the tagger's likely guess, kept by "Looks right"). Clicking toggles it and is saved at once. Opened from a search
+  (`?from=<search>`) the arrow keys step through those results; opened from `/review` (`?queue=1`) "Looks right" and "Skip" move to the next unreviewed post.
+- **Review** (`/review`): redirects to the next unreviewed post's page (skipped ids are kept per browser tab).
+- Dark mode is wired (`dark:` variants on the new components, class on `<html>`, `localStorage.theme`) but off by default and without a toggle yet.
+- Planned: tags grouped by kind (hair, clothing, pose, ...) on the post page and in Browse, see `TAG_GROUPS.md`.
 
 ## Loading (backend/scripts/load_tags.py)
 
