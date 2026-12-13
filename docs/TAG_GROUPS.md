@@ -1,6 +1,6 @@
 # Semantic tag groups
 
-Status: **phase 1 built** (data, migration 027, loader, `group` in the tags API); the review-page sections, Browse chips, and the report script are not.
+Status: **phases 1 to 3 built** (data, migration 027, loader, `group` in the tags API, post-page sections, Browse group chips); the report script and the long tail of the map are not.
 Written 2026-12-12 alongside the post-page redesign (see `PROJECT_LOG.md`). The map is `backend/app/data/tag_groups.json` plus the rules in
 `backend/app/services/tag_groups.py`; `docs/tag_groups_draft.md` lists it by group for review (delete once settled).
 
@@ -75,19 +75,19 @@ Character tags (booru category 4) are not grouped; they only feed the Characters
 
 - `GET /api/posts/{id}/tags` (built): every item gets `group` (slug, `other` when none). The response also has `groups`, the
   `[{slug, name}]` list in section order, so the client doesn't hardcode it.
-- `GET /api/posts/tag-groups`: `[{slug, name, tags, posts}]` for the Browse tab.
-- `GET /api/posts/browse/tags?group=clothing`: the existing browse endpoint gets an optional `group`
-  filter.
+- `GET /api/posts/tag-groups` (built): `[{slug, name, tags, posts}]` in section order, for the Browse tab (tags and posts with an active tag).
+- `GET /api/posts/browse/tags?group=clothing` (built): the existing browse endpoint takes an optional `group` filter (`other` includes ungrouped tags; an unknown slug is a 400).
 - Card tag chips don't change; they stay ordered by distinctiveness.
 
 ## UI
 
-- **Review / post page:** the tag grid is split into sections by group (heading, then aligned columns).
-  Within a section, tags keep the distinctiveness order. Confirmed tags stay pinned in their group, not in
-  a separate block. A "Group by: meaning / confidence" switch keeps the current Confirmed / Suggested / Less
-  likely view available. The group order above is the section order, and "Other" is last and collapsed.
-- **Browse tab, Tags:** a row of group chips (All, Hair, Clothing, ...). Picking one lists that group's tags
-  with counts; picking a tag searches as before.
+- **Review / post page (built):** the tag grid is split into sections by group (heading, then aligned columns), in the order the API sends. Within a
+  section, tags keep the distinctiveness order; confirmed ones are first. Only tags on the post are listed by default, with "+ N less likely"
+  on the heading; "Include less likely tags" adds the tagger's other guesses (always on while the filter box has text). "Other" starts
+  collapsed. A "Group by: Meaning / Confidence" switch (remembered in `localStorage.tagGridMode`) keeps the Confirmed / Suggested / Less likely
+  view available.
+- **Browse tab, Tags (built):** a row of group chips (All, People, Hair, ...) with tag counts. Picking one lists that group's tags with counts;
+  picking a tag searches as before.
 - **Search page (later):** the tag autocomplete shows a small group label next to each suggestion.
 
 ## Curating the map
@@ -109,8 +109,8 @@ whole map with a model without reading it; a wrong group is worse than "Other".
 1. **Done.** Rules plus a first map (about 1,100 tags, 99.5% of active rows), migration 027, `load_tags.py groups`, `group` in `/tags`,
    `backend/tests/test_tag_groups.py`. New custom tags are grouped when created; a vocabulary load groups new tags and prints the
    most-used tags that are still "other".
-2. Review page sections ("Group by meaning").
-3. Browse tab group chips and `/tag-groups`.
+2. **Done.** Post page sections ("Group by meaning").
+3. **Done.** Browse tab group chips and `/tag-groups`.
 4. Finish the map (the long tail), add `scripts/tag_groups_report.py`.
 5. Optional: admin screen for custom tags, group labels in search autocomplete.
 

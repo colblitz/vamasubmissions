@@ -43,7 +43,7 @@ the post page lists all of them.
   (`?from=<search>`) the arrow keys step through those results; opened from `/review` (`?queue=1`) "Looks right" and "Skip" move to the next unreviewed post.
 - **Review** (`/review`): redirects to the next unreviewed post's page (skipped ids are kept per browser tab).
 - Dark mode is wired (`dark:` variants on the new components, class on `<html>`, `localStorage.theme`) but off by default and without a toggle yet.
-- Planned: tags grouped by kind (hair, clothing, body, ...) on the post page and in Browse, see `TAG_GROUPS.md` (the API already sends each tag's `group`).
+- Tags are grouped by kind (hair, clothing, body, ...) on the post page ("Group by: Meaning / Confidence") and in Browse > Tags (group chips); see `TAG_GROUPS.md`.
 
 ## Loading (backend/scripts/load_tags.py)
 
