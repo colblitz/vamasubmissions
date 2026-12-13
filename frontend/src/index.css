@@ -26,28 +26,21 @@ body {
   @apply bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-100;
 }
 
-@layer components {
-  .btn-primary {
-    @apply bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors min-h-[44px];
+/* The mobile menu slides in from the right */
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
   }
-
-  .btn-secondary {
-    @apply bg-gray-600 hover:bg-gray-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors min-h-[44px];
+  to {
+    transform: translateX(0);
   }
+}
+.drawer[open] {
+  animation: drawer-in 200ms ease-out;
+}
 
-  .btn-danger {
-    @apply bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors min-h-[44px];
-  }
-
-  .card {
-    @apply bg-white dark:bg-gray-800 rounded-lg shadow-md p-6;
-  }
-
-  .input-field {
-    @apply w-full px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white min-h-[44px];
-  }
-
-  .label {
-    @apply block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2;
+@media (prefers-reduced-motion: reduce) {
+  .drawer[open] {
+    animation: none;
   }
 }

@@ -1,13 +1,18 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, Link } from "react-router-dom";
 import Header from "./Header";
-import { Link } from "react-router-dom";
 import { siteContent } from "../../content/siteContent";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function Layout() {
   const { isGuest } = useAuth();
   return (
-    <div className="min-h-screen bg-gray-100 dark:bg-gray-900">
+    <div className="min-h-screen flex flex-col bg-gray-100 dark:bg-gray-900">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:text-gray-900 focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <Header />
       {isGuest && (
         <div className="bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-100 text-sm px-4 py-2 text-center">
@@ -17,7 +22,11 @@ export default function Layout() {
           </Link>
         </div>
       )}
-      <main className="container mx-auto px-4 py-8">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="container mx-auto px-4 py-8 flex-1 focus:outline-none"
+      >
         <Outlet />
       </main>
       <footer className="bg-gray-800 text-white py-8 mt-12">
@@ -32,7 +41,9 @@ export default function Layout() {
               </p>
             </div>
             <div className="flex flex-col items-center md:items-end gap-3 shrink-0">
-              <p className="text-sm text-gray-400">{siteContent.donate.tagline}</p>
+              <p className="text-sm text-gray-400">
+                {siteContent.donate.tagline}
+              </p>
               <div className="flex gap-3 flex-wrap justify-center md:justify-end">
                 <a
                   href={siteContent.donate.kofi.url}

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { siteContent } from "../../content/siteContent";
+import Button from "../ui/Button";
+import { Input } from "../ui/fields";
 
 /** Password box for guest access: read-only, images blurred. Collapsed behind a link so Patreon login stays the main action. */
 export default function GuestLogin() {
@@ -51,27 +53,27 @@ export default function GuestLogin() {
           <p className="text-sm text-gray-600 dark:text-gray-400">
             {text.description}
           </p>
-          <input
+          <Input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={text.placeholder}
             aria-label={text.placeholder}
             autoComplete="current-password"
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 min-h-[44px]"
           />
           {error && (
             <p role="alert" className="text-sm text-red-700 dark:text-red-300">
               {error}
             </p>
           )}
-          <button
+          <Button
             type="submit"
+            variant="secondary"
+            className="w-full"
             disabled={!password || busy}
-            className="w-full px-4 min-h-[44px] rounded-lg font-semibold bg-gray-700 text-white hover:bg-gray-800 disabled:opacity-50"
           >
             {text.button}
-          </button>
+          </Button>
         </form>
       )}
     </div>
