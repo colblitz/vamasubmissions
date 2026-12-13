@@ -56,3 +56,35 @@ export function ChevronIcon({ dir = "right", className = "w-5 h-5" }) {
     </svg>
   );
 }
+
+export function MenuIcon({ className = "w-6 h-6" }) {
+  return (
+    <svg className={className} {...base}>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  );
+}
+
+export function SunIcon({ className = "w-5 h-5" }) {
+  return (
+    <svg className={className} {...base}>
+      <path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ className = "w-5 h-5" }) {
+  return (
+    <svg className={className} {...base}>
+      <path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" />
+    </svg>
+  );
+}
+
+export function MonitorIcon({ className = "w-5 h-5" }) {
+  return (
+    <svg className={className} {...base}>
+      <path d="M4 5h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM8 21h8M12 17v4" />
+    </svg>
+  );
+}
