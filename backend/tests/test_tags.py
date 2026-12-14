@@ -85,8 +85,8 @@ def test_edit_confirm_reject_and_review(client, patron, db):
     body = r.json()
     assert body["reviewed"] and set(body["tags"]) == set(keep + [extra])
     assert drop not in [i["label"] for i in body["tag_items"]]
-    # a reviewed post shows only what was confirmed
-    assert {i["label"] for i in body["tag_items"]} == set(keep + [extra])
+    # a reviewed post still shows what was confirmed, and the rejected tag stays off
+    assert set(keep + [extra]) <= {i["label"] for i in body["tag_items"]}
     again = client.get(f"/api/posts/{pid}/tags", headers=patron["headers"]).json()
     assert drop in [i["label"] for i in again["rejected"]]
     # search follows: the rejected tag no longer finds the post
@@ -98,7 +98,7 @@ def test_edit_confirm_reject_and_review(client, patron, db):
         "/api/edits/history", params={"post_id": pid}, headers=patron["headers"]
     ).json()
     assert len(hist["history"]) == 7
-    # take the reviewed mark off: likely tags are back
+    # take the reviewed mark off: the tags stay
     r = client.post(
         f"/api/posts/{pid}/edit", json={"mark_reviewed": False}, headers=patron["headers"]
     ).json()

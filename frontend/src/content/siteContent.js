@@ -199,7 +199,7 @@ export const siteContent = {
     // Review progress section
     progress: {
       heading: "Review Progress",
-      text: "A post counts as reviewed when a person has checked its tags, characters and series. Reviewed posts show only confirmed tags, so they are the most reliable to search.",
+      text: "A post counts as reviewed when a person has checked its tags, characters and series. Reviewed posts have had their tagger suggestions checked, so they are the most reliable to search.",
       button: "Review some posts",
     },
   },

@@ -122,8 +122,8 @@ export default function usePostReview(postId) {
   );
 
   const savedOn = useCallback(
-    (tier) => tier === "confirmed" || (tier === "likely" && !post?.reviewed),
-    [post?.reviewed],
+    (tier) => tier === "confirmed" || tier === "likely",
+    [],
   );
 
   /** Tick or untick a tag (a draft until saved). `tier` is where the tag is listed. */

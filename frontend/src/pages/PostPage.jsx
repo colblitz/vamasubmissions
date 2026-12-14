@@ -268,17 +268,15 @@ export default function PostPage() {
         </div>
         <h1 className="mt-2 text-xl font-bold text-gray-900 dark:text-gray-100 min-w-0">
           {post.title}
-          <a
-            href={post.patreon_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Open on Patreon"
-            aria-label="Open this post on Patreon"
-            className="inline-flex align-middle p-2 -my-2 ml-0.5 rounded text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400"
-          >
-            <ExternalIcon className="w-4 h-4" />
-          </a>
         </h1>
+        <a
+          href={post.patreon_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-semibold border border-blue-600 text-blue-700 hover:bg-blue-600 hover:text-white dark:border-blue-400 dark:text-blue-300 dark:hover:bg-blue-500 dark:hover:text-white transition-colors"
+        >
+          Open in Patreon <ExternalIcon className="w-4 h-4" />
+        </a>
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <NameChips post={post} />
           {post.timestamp && (
@@ -362,7 +360,6 @@ export default function PostPage() {
             <TagGrid
               tags={review.tags}
               groups={review.groups}
-              reviewed={!!post.reviewed}
               draft={review.draft}
               extra={review.extra}
               onToggle={review.toggleTag}

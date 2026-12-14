@@ -209,8 +209,8 @@ def search_posts(
 
     if tags:
         # Filter by multiple tags (must have ALL of them): the exact tag if there is one, else
-        # any tag containing the text. A post has a tag when it is confirmed, or a likely model
-        # tag on a post nobody has reviewed yet (post_tags.active).
+        # any tag containing the text. A post has a tag when it is confirmed or a likely
+        # model tag that nobody rejected (post_tags.active).
         for i, tag in enumerate(tags):
             ids = tag_service.find_tag_ids(db, tag)
             q = q.filter(

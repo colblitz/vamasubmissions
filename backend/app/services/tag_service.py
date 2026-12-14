@@ -1,7 +1,7 @@
 """Tags per post: booru tags from the tagger, confirmed/rejected by people, and the "reviewed" flag.
 
 State of a (post, tag) row: 's' suggested by the model, 'c' confirmed by a person, 'r' rejected by a person.
-`active` is what search and the post card use: confirmed, or a likely model tag on a post nobody has reviewed yet.
+`active` is what search and the post card use: confirmed, or a likely model tag (reviewed post or not).
 A tag is "likely" when it scores >= 0.7 on at least 2 images or >= 0.95 on one (n7 >= 2 or score >= 950).
 Edits apply immediately (no approval step); every change is written to edit_history.
 """
@@ -139,7 +139,7 @@ def autocomplete(db: Session, query: str, limit: int = 10, include_unused: bool 
 
 
 def recompute_active(db: Session, post_ids: Iterable[int]) -> None:
-    """active = confirmed, or a likely model tag on a post that has not been reviewed."""
+    """active = confirmed, or a likely model tag that nobody rejected."""
     ids = list(post_ids)
     if not ids:
         return
@@ -147,11 +147,9 @@ def recompute_active(db: Session, post_ids: Iterable[int]) -> None:
         text(
             """
             UPDATE post_tags pt SET active = (
-                pt.state = 'c'
-                OR (pt.state = 's' AND (pt.n7 >= 2 OR pt.score >= 950) AND p.reviewed_at IS NULL)
+                pt.state = 'c' OR (pt.state = 's' AND (pt.n7 >= 2 OR pt.score >= 950))
             )
-            FROM posts p
-            WHERE p.id = pt.post_id AND pt.post_id = ANY(:ids)
+            WHERE pt.post_id = ANY(:ids)
             """
         ),
         {"ids": ids},

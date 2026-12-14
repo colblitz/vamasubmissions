@@ -180,8 +180,7 @@ const readMode = () => {
     return "meaning";
   }
 };
-const isChecked = (tier, reviewed) =>
-  tier === "confirmed" || (tier === "likely" && !reviewed);
+const isChecked = (tier) => tier === "confirmed" || tier === "likely";
 
 /** One semantic group (hair, clothing, ...): its tags in one block. "Other" starts collapsed. */
 function GroupSection({
@@ -268,14 +267,13 @@ function ModeSwitch({ mode, onChange }) {
  * All of a post's tags in aligned columns. In edit mode a click only changes a draft: a tag switched off
  * stays where it is, greyed out and struck through; one switched on is outlined green; tags typed into
  * "Add a tag" that are in no list show under "New". Nothing is saved until the page's Save / Looks right.
- *  - "On this post": confirmed tags, plus (on a post nobody has reviewed) the tagger's likely ones.
+ *  - "On this post": confirmed tags, plus the tagger's likely ones.
  *  - "Less likely": the rest of the tagger's guesses.
  *  - "Removed": tags someone took off earlier.
  */
 export default function TagGrid({
   tags,
   groups = [],
-  reviewed,
   draft = {},
   extra = [],
   onToggle,
@@ -286,7 +284,7 @@ export default function TagGrid({
 }) {
   // Whether a tag counts as on the post right now (saved state, with the unsaved clicks on top)
   const stateOf = (item, tier) => {
-    const saved = isChecked(tier, reviewed);
+    const saved = isChecked(tier);
     const checked = draft[item.id] ?? saved;
     return { checked, changed: checked !== saved };
   };
@@ -307,18 +305,12 @@ export default function TagGrid({
   const sections = useMemo(() => {
     const keep = (list) =>
       q ? list.filter((t) => t.label.toLowerCase().includes(q)) : list;
-    // A reviewed post only has its confirmed tags; what the tagger guessed on top moves down
-    const on = reviewed
-      ? { confirmed: keep(tags.confirmed), likely: [] }
-      : { confirmed: keep(tags.confirmed), likely: keep(tags.likely) };
-    const maybeLikely = reviewed && !readOnly ? keep(tags.likely) : [];
     return {
-      on,
-      maybeLikely,
+      on: { confirmed: keep(tags.confirmed), likely: keep(tags.likely) },
       possible: readOnly ? [] : keep(tags.possible),
       rejected: readOnly ? [] : keep(tags.rejected),
     };
-  }, [tags, reviewed, q, readOnly]);
+  }, [tags, q, readOnly]);
 
   // Meaning view: every tag in its group, the ones on the post first, then (optionally) the tagger's other guesses
   const grouped = useMemo(() => {
@@ -329,7 +321,6 @@ export default function TagGrid({
       ...mark(sections.on.likely, "likely"),
     ];
     const guessList = [
-      ...mark(sections.maybeLikely, "likely"),
       ...mark(sections.possible, "possible"),
       ...mark(sections.rejected, "rejected"),
     ];
@@ -372,9 +363,9 @@ export default function TagGrid({
             ({onCount} on this post)
           </span>
         </h2>
-        {readOnly && !reviewed && tags.likely.length > 0 && (
+        {readOnly && tags.likely.length > 0 && (
           <span className="text-xs text-gray-600 dark:text-gray-400">
-            not reviewed yet: dashed tags are the tagger's suggestions
+            dashed tags are the tagger's suggestions
           </span>
         )}
         {total > 12 && (
@@ -470,17 +461,6 @@ export default function TagGrid({
             disabled={disabled}
             readOnly={readOnly}
             onToggle={onToggle}
-          />
-          <Section
-            title="Other tagger guesses"
-            items={sections.maybeLikely}
-            tier="likely"
-            stateOf={stateOf}
-            disabled={disabled}
-            readOnly={readOnly}
-            onToggle={onToggle}
-            collapsible
-            forceOpen={!!q}
           />
           <Section
             title="Less likely"

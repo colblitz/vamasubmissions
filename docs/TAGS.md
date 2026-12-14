@@ -7,9 +7,9 @@ How posts get their tags, characters and series, and what "reviewed" means. (Rep
 - Every post's images are scored by an automatic tagger (WD ViT v3, the same kind of tags as booru sites). It runs in the
   [patreon-vault](https://github.com/) project on a GPU PC; this site only receives the results (`backend/scripts/load_tags.py`).
 - A tag on a post is **suggested** (by the model), **confirmed** or **rejected** (by a person). Search and the post card use *active* tags:
-  confirmed ones, plus the model's likely tags on a post nobody has reviewed yet.
-- A post is **reviewed** when a person has looked at its tags, characters and series. A reviewed post shows only its confirmed tags.
-  Posts that already had human tags when this was introduced (4,103) started as reviewed.
+  confirmed ones, plus the model's likely tags that nobody rejected (reviewed post or not).
+- A post is **reviewed** when a person has looked at its tags, characters and series. Posts that already had human tags when this was
+  introduced (4,103) started as reviewed; they get the model's likely tags too, so they look like every other post.
 - Edits apply at once, from any active patron; there is no approval step. Every change is in `edit_history`, review marks in `post_reviews`
   (admins can undo from Activity).
 - Characters and series are plain text arrays on the post as before. The vault matches post titles to known names: exact matches are added
