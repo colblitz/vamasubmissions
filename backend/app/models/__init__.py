@@ -8,6 +8,7 @@ from app.models.edit_history import EditHistory
 from app.models.post import Post
 from app.models.post_edit import PostEdit
 from app.models.session import Session as UserSession
+from app.models.site_activity import SiteActivityDaily
 from app.models.submission import Submission, SubmissionImage
 from app.models.system_config import SystemConfig
 from app.models.user import User
@@ -23,6 +24,7 @@ __all__ = [
     "UserVoteAllowance",
     "UserSession",
     "SystemConfig",
+    "SiteActivityDaily",
     # Phase 1 models
     "Post",
     "PostEdit",

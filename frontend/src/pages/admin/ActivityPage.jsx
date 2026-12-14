@@ -7,17 +7,18 @@ import Alert from "../../components/ui/Alert";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import Spinner from "../../components/ui/Spinner";
+import SiteStats from "./SiteStats";
 import { useConfirm } from "../../components/ui/confirmContext";
 import usePageTitle from "../../hooks/usePageTitle";
 import { formatDate, formatDateTime } from "../../utils/format";
 
 /**
- * Admin: who has been reviewing and editing, the edit history with undo, and bulk edits of names.
+ * Owner: who has been reviewing and editing, the edit history with undo, bulk edits of names, and site usage stats.
  */
 export default function ActivityPage() {
   usePageTitle("Activity");
   const confirm = useConfirm();
-  const [tab, setTab] = useState("people"); // people | history | bulk
+  const [tab, setTab] = useState("people"); // people | history | bulk | site
   const [stats, setStats] = useState(null);
   const [history, setHistory] = useState(null);
   const [globalEdits, setGlobalEdits] = useState([]);
@@ -59,7 +60,7 @@ export default function ActivityPage() {
     setError("");
     if (tab === "people") loadStats();
     else if (tab === "history") loadHistory();
-    else loadGlobal();
+    else if (tab === "bulk") loadGlobal();
   }, [tab]);
 
   const undo = async (id) => {
@@ -94,6 +95,7 @@ export default function ActivityPage() {
           { id: "people", label: "People" },
           { id: "history", label: "Edit history" },
           { id: "bulk", label: "Bulk edits" },
+          { id: "site", label: "Site stats" },
         ]}
       />
 
@@ -227,6 +229,8 @@ export default function ActivityPage() {
             />
           </>
         )}
+
+        {tab === "site" && <SiteStats />}
       </div>
     </div>
   );

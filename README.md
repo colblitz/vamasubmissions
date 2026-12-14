@@ -15,7 +15,7 @@ A community-driven web application for VAMA's Patreon subscribers to search exis
 ### Tags and review (new)
 - **Booru tags on every post** from an automatic tagger (run in the patreon-vault project); confirmed tags first, then the tagger's most distinctive guesses, "show all" for the rest
 - **Reviewed posts** - a person checked tags, characters and series; any patron can review or fix a single field, changes apply at once (no approval step)
-- **Review queue** (`/review`) with progress; admins see who reviewed what (`/admin/activity`) and can undo edits
+- **Review queue** (`/review`) with progress; the owner sees who reviewed what, site usage stats and can undo edits (`/admin/activity`)
 - See `docs/TAGS.md`; new posts and scores arrive via `scripts/sync_prod.sh` in patreon-vault, loaded by `backend/scripts/load_tags.py`
 
 ### Where the data comes from (patreon-vault)

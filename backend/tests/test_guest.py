@@ -2,7 +2,6 @@
 
 import re
 
-import pytest
 from sqlalchemy import text
 
 from app.api import auth as auth_api
@@ -10,18 +9,6 @@ from app.core.config import settings
 from app.utils.blur import blur_url, blur_urls, parse_thumb_name
 
 HASH_RE = re.compile(r"-t-\d{3}-([0-9a-f]{8})\.")
-
-
-@pytest.fixture()
-def guest(client):
-    old = settings.guest_password
-    settings.guest_password = "open-sesame"
-    auth_api._guest_failures.clear()
-    r = client.post("/api/auth/guest", json={"password": "open-sesame"})
-    assert r.status_code == 200
-    yield {"headers": {"Authorization": "Bearer " + r.json()["access_token"]}, "login": r.json()}
-    settings.guest_password = old
-    auth_api._guest_failures.clear()
 
 
 def first_post(client, patron):

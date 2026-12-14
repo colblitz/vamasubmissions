@@ -2,21 +2,24 @@
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.post import Post, PostSearchResultOptimized
-from app.services import post_service
+from app.services import activity_service, post_service
 from app.services.user_service import get_current_user, get_viewer
 from app.utils.blur import blur_urls, blur_with_sizes
+from app.utils.client_ip import client_ip
 
 router = APIRouter()
 
 
 @router.get("/search", response_model=PostSearchResultOptimized)
 async def search_posts(
+    request: Request,
+    background_tasks: BackgroundTasks,
     q: Optional[str] = Query(
         None, description="Search query (searches title, characters, series, tags)"
     ),
@@ -146,6 +149,17 @@ async def search_posts(
     logger.info(
         f"[SEARCH] {current_user.patreon_username} searched [{filter_str}] "
         f"-> {result.total} results, page {page}/{total_pages}"
+    )
+
+    background_tasks.add_task(
+        activity_service.record_search,
+        current_user.patreon_username,
+        client_ip(request),
+        current_user.is_guest,
+        page,
+        character_list,
+        series_list,
+        tag_list,
     )
 
     if current_user.is_guest:

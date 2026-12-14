@@ -102,7 +102,7 @@ frontend/
 │   │   ├── LoginPage.jsx               # Login with mock user selection
 │   │   ├── CallbackPage.jsx            # OAuth callback handler
 │   │   ├── SearchPage.jsx              # Search completed requests
-│   │   └── admin/                      # AliasesPage, ActivityPage, StatsPage
+│   │   └── admin/                      # AliasesPage, ActivityPage (+ SiteStats tab)
 │   │
 │   ├── services/
 │   │   ├── api.js                      # API client (axios)
@@ -192,7 +192,6 @@ header and the mobile menu. Every colour needs a `dark:` partner:
 </div>
 ```
 
-The Stats page is dark in both themes on purpose (it sits on its own dark panel).
 
 ## Routes
 
@@ -200,7 +199,7 @@ Public: `/login`, `/auth/callback`. Everything else needs a login and is inside 
 
 - `/` redirects to `/search`; `/search` (Search and Browse tabs); `/post/:id` (`?from=` the search it was opened from,
   `?queue=1` in the review queue); `/review` (jumps to the next unreviewed post); `/about`
-- Admin: `/admin/aliases`, `/admin/activity`; owner only: `/admin/stats`
+- Admin: `/admin/aliases`; owner only: `/admin/activity` (People, Edit history, Bulk edits, Site stats; `/admin/stats` redirects there)
 
 ## Features
 

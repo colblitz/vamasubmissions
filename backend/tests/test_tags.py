@@ -159,14 +159,15 @@ def test_review_queue(client, patron, db):
     assert after["post"]["id"] != n["post"]["id"]
 
 
-def test_admin_stats_and_no_leaderboard(client, patron, admin):
+def test_owner_stats_and_no_leaderboard(client, patron, admin, owner):
     assert client.get("/api/review/stats", headers=patron["headers"]).status_code == 403
-    s = client.get("/api/review/stats", headers=admin["headers"]).json()
+    assert client.get("/api/review/stats", headers=admin["headers"]).status_code == 403
+    s = client.get("/api/review/stats", headers=owner["headers"]).json()
     assert s["progress"]["total"] > 4000 and any(u["reviews"] > 0 for u in s["users"])
     assert client.get("/api/users/leaderboard", headers=patron["headers"]).status_code in (404, 422)
 
 
-def test_undo_a_tag_edit(client, admin, db):
+def test_undo_a_tag_edit(client, admin, owner, db):
     pid = _unreviewed(db, 3)[2]
     t = client.get(f"/api/posts/{pid}/tags", headers=admin["headers"]).json()
     label = t["possible"][0]["label"]
@@ -176,7 +177,7 @@ def test_undo_a_tag_edit(client, admin, db):
     ).json()["history"]
     entry = [h for h in hist if h["value"] == label and h["action"] == "ADD"][0]
     assert (
-        client.post(f"/api/edits/history/{entry['id']}/undo", headers=admin["headers"]).status_code
+        client.post(f"/api/edits/history/{entry['id']}/undo", headers=owner["headers"]).status_code
         == 200
     )
     t2 = client.get(f"/api/posts/{pid}/tags", headers=admin["headers"]).json()

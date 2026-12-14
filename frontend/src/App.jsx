@@ -15,7 +15,6 @@ import AboutPage from "./pages/AboutPage";
 
 // Admin pages
 import AliasesPage from "./pages/admin/AliasesPage";
-import StatsPage from "./pages/admin/StatsPage";
 import ActivityPage from "./pages/admin/ActivityPage";
 
 // Smart redirect - everyone goes to search
@@ -92,18 +91,14 @@ function App() {
               <Route
                 path="/admin/activity"
                 element={
-                  <ProtectedRoute requireAdmin>
+                  <ProtectedRoute requireOwner>
                     <ActivityPage />
                   </ProtectedRoute>
                 }
               />
               <Route
                 path="/admin/stats"
-                element={
-                  <ProtectedRoute requireOwner>
-                    <StatsPage />
-                  </ProtectedRoute>
-                }
+                element={<Navigate to="/admin/activity" replace />}
               />
             </Route>
 

@@ -10,7 +10,7 @@ import usePageTitle from "../hooks/usePageTitle";
 
 export default function AboutPage() {
   usePageTitle("About");
-  const { isAdmin, isGuest } = useAuth();
+  const { isOwner, isGuest } = useAuth();
   const [progressFailed, setProgressFailed] = useState(false);
   const [progress, setProgress] = useState(null);
   const [keyboardShortcutsOpen, setKeyboardShortcutsOpen] = useState(false);
@@ -183,7 +183,7 @@ export default function AboutPage() {
                       {siteContent.about.progress.button}
                     </Link>
                   )}
-                  {isAdmin() && (
+                  {isOwner() && (
                     <Link
                       to="/admin/activity"
                       className={buttonClass("secondary")}

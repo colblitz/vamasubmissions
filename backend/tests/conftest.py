@@ -22,6 +22,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.api import auth as auth_api  # noqa: E402
+from app.core.config import settings  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
 from app.main import app  # noqa: E402
@@ -68,6 +70,27 @@ def patron():
 def admin():
     s = SessionLocal()
     u = _user(s, "test-admin", "admin")
+    h = {"Authorization": "Bearer " + create_access_token({"user_id": u.id})}
+    s.close()
+    return {"id": u.id, "headers": h}
+
+
+@pytest.fixture()
+def guest(client):
+    old = settings.guest_password
+    settings.guest_password = "open-sesame"
+    auth_api._guest_failures.clear()
+    r = client.post("/api/auth/guest", json={"password": "open-sesame"})
+    assert r.status_code == 200
+    yield {"headers": {"Authorization": "Bearer " + r.json()["access_token"]}, "login": r.json()}
+    settings.guest_password = old
+    auth_api._guest_failures.clear()
+
+
+@pytest.fixture(scope="session")
+def owner():
+    s = SessionLocal()
+    u = _user(s, "test-owner", "owner")
     h = {"Authorization": "Bearer " + create_access_token({"user_id": u.id})}
     s.close()
     return {"id": u.id, "headers": h}

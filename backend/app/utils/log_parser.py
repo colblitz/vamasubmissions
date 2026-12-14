@@ -1,14 +1,13 @@
-"""Log file parser for admin stats.
+"""Reads the rotating backend.log files for the one-time backfill of site_activity_daily.
 
-Parses the rotating backend.log files to extract search and login events.
+Live stats no longer come from here: events are written to the table as they happen (activity_service).
 """
 
 import glob
 import os
 import re
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import datetime
 
 # Regex patterns for log lines
 # Format: "2026-05-10 10:16:19,810 - app.api.posts - INFO - [SEARCH] USERNAME searched [FILTERS] -> N results, page P/T"
@@ -22,6 +21,11 @@ SEARCH_PATTERN = re.compile(
 LOGIN_PATTERN = re.compile(
     r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ - app\.api\.auth - INFO - "
     r"\[LOGIN SUCCESS(?:\s*-\s*NEW USER)?\] (.+?) \(patreon_id=(\d+),"
+)
+
+# Format: "2026-05-10 21:46:25,495 - app.api.auth - INFO - [GUEST LOGIN] ip=1.2.3.4"
+GUEST_LOGIN_PATTERN = re.compile(
+    r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ - app\.api\.auth - INFO - \[GUEST LOGIN\] ip=(\S+)$"
 )
 
 
@@ -41,91 +45,58 @@ def _get_log_files(log_dir: str) -> list[str]:
     return sorted(files, key=sort_key)
 
 
-def _cutoff_for_period(period: str) -> Optional[datetime]:
-    """Return UTC cutoff datetime for the given period, or None for 'all'."""
-    now = datetime.now(timezone.utc).replace(tzinfo=None)  # naive UTC to match log timestamps
-    if period == "day":
-        return now - timedelta(days=1)
-    elif period == "week":
-        return now - timedelta(days=7)
-    elif period == "month":
-        return now - timedelta(days=30)
-    return None  # all time
+def daily_rows(log_dir: str) -> list[tuple]:
+    """Read every backend.log* file and return (day, kind, key, label, count) rows for site_activity_daily.
 
-
-def parse_stats(log_dir: str, period: str = "all") -> dict:
+    Only for the one-time backfill: from now on events are written to the table as they happen. Page 1 counts as a
+    search (and its terms); any page marks the user as having searched. Guest searches carry no IP in the old logs,
+    so guest_ip rows come from guest logins only.
     """
-    Parse all backend log files and return stats for the given period.
+    rows: dict[tuple, list] = {}
 
-    Args:
-        log_dir: Path to the directory containing backend.log* files
-        period: One of 'day', 'week', 'month', 'all'
+    def add(day, kind, key, label=None, count=0):
+        row = rows.setdefault((day, kind, key), [None, 0])
+        row[0] = label or row[0]
+        row[1] += count
 
-    Returns:
-        Dict with keys:
-            - logins_by_patreon_id: {patreon_id: username} for unique logins
-            - searches_by_username: {username: count} (page=1 only, to avoid pagination inflation)
-            - all_usernames_searched: set of usernames who searched
-            - popular_chars: {term: count}
-            - popular_series: {term: count}
-            - popular_tags: {term: count}
-    """
-    cutoff = _cutoff_for_period(period)
-    files = _get_log_files(log_dir)
-
-    # Unique logins: patreon_id -> most recent username seen
-    logins_by_patreon_id: dict[str, str] = {}
-    # Search counts per username (page 1 only)
-    searches_by_username: defaultdict[str, int] = defaultdict(int)
-    # All usernames who searched (any page)
-    all_usernames_searched: set[str] = set()
-    # Popular search terms by field type (page 1 only, to avoid counting pagination)
-    popular_chars: defaultdict[str, int] = defaultdict(int)
-    popular_series: defaultdict[str, int] = defaultdict(int)
-    popular_tags: defaultdict[str, int] = defaultdict(int)
-
-    for filepath in files:
+    for filepath in _get_log_files(log_dir):
         try:
             with open(filepath, "r", encoding="utf-8", errors="replace") as f:
                 for line in f:
                     line = line.rstrip("\n")
 
-                    # Try SEARCH pattern first (more common)
                     m = SEARCH_PATTERN.match(line)
                     if m:
-                        ts_str, username, filters, result_count, page_str, total_pages = m.groups()
-                        ts = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S")
-                        if cutoff and ts < cutoff:
-                            continue
-                        page = int(page_str)
-                        all_usernames_searched.add(username)
-                        # Only count page=1 as a distinct "search" to avoid pagination inflation
-                        if page == 1:
-                            searches_by_username[username] += 1
-                            # Parse popular search terms from filter string
-                            _extract_popular_terms(filters, popular_chars, popular_series, popular_tags)
+                        ts_str, username, filters, _results, page_str, _pages = m.groups()
+                        day = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S").date()
+                        first = 1 if int(page_str) == 1 else 0
+                        if username != "guest":
+                            add(day, "searcher", username, count=first)
+                        if first:
+                            terms = {"char": defaultdict(int), "series": defaultdict(int), "tag": defaultdict(int)}
+                            _extract_popular_terms(filters, terms["char"], terms["series"], terms["tag"])
+                            for kind, found in terms.items():
+                                for term, n in found.items():
+                                    add(day, kind, term, count=n)
                         continue
 
-                    # Try LOGIN pattern
                     m = LOGIN_PATTERN.match(line)
                     if m:
                         ts_str, username, patreon_id = m.groups()
-                        ts = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S")
-                        if cutoff and ts < cutoff:
-                            continue
-                        logins_by_patreon_id[patreon_id] = username.strip()
+                        day = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S").date()
+                        add(day, "login", patreon_id, username.strip())
+                        continue
+
+                    m = GUEST_LOGIN_PATTERN.match(line)
+                    if m:
+                        ts_str, ip = m.groups()
+                        day = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S").date()
+                        add(day, "guest_ip", ip)
 
         except (OSError, IOError):
             continue
 
-    return {
-        "logins_by_patreon_id": logins_by_patreon_id,
-        "searches_by_username": dict(searches_by_username),
-        "all_usernames_searched": all_usernames_searched,
-        "popular_chars": dict(popular_chars),
-        "popular_series": dict(popular_series),
-        "popular_tags": dict(popular_tags),
-    }
+    return [(d, k, key, label, count) for (d, k, key), (label, count) in rows.items()]
 
 
 # Patterns for extracting individual search terms from the filter string

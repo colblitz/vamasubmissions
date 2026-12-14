@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,8 @@ from app.core.database import get_db
 from app.core.security import create_access_token, guest_fingerprint
 from app.models.user import User
 from app.schemas.auth import GuestLogin, PatreonUserInfo
-from app.services import session_service, user_service
+from app.services import activity_service, session_service, user_service
+from app.utils.client_ip import client_ip
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -104,7 +105,7 @@ async def login(
 
 
 @router.get("/callback")
-async def callback(code: str, db: Session = Depends(get_db)):
+async def callback(code: str, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """
     Handle Patreon OAuth callback and create user session.
 
@@ -229,6 +230,8 @@ async def callback(code: str, db: Session = Depends(get_db)):
         user.last_login = datetime.utcnow()
         db.commit()
 
+        background_tasks.add_task(activity_service.record_login, user.patreon_id, user.patreon_username)
+
         # Access control already validated above, no need to check again
 
         # Create JWT token
@@ -253,19 +256,15 @@ GUEST_WINDOW = 10 * 60  # ... per this many seconds
 _guest_failures = defaultdict(list)
 
 
-def _client_ip(request: Request) -> str:
-    return request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
-
-
 @router.post("/guest")
-async def guest_login(body: GuestLogin, request: Request):
+async def guest_login(body: GuestLogin, request: Request, background_tasks: BackgroundTasks):
     """Log in with the shared guest password: read-only, images blurred. Token is a JWT with guest=True and no user."""
     if not settings.guest_password:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Guest login is not enabled"
         )
 
-    ip = _client_ip(request)
+    ip = client_ip(request)
     now = time.time()
     recent = [t for t in _guest_failures[ip] if now - t < GUEST_WINDOW]
     _guest_failures[ip] = recent
@@ -282,6 +281,7 @@ async def guest_login(body: GuestLogin, request: Request):
 
     _guest_failures.pop(ip, None)
     logger.info(f"[GUEST LOGIN] ip={ip}")
+    background_tasks.add_task(activity_service.record_guest_login, ip)
     token = create_access_token(
         data={"guest": True, "gv": guest_fingerprint()},
         expires_delta=timedelta(days=settings.guest_token_expire_days),

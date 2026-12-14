@@ -30,14 +30,8 @@ const LINKS = [
   {
     to: "/admin/activity",
     label: "Activity",
-    admin: true,
-    active: (p) => p === "/admin/activity",
-  },
-  {
-    to: "/admin/stats",
-    label: "Stats",
     owner: true,
-    active: (p) => p === "/admin/stats",
+    active: (p) => p === "/admin/activity",
   },
 ];
 

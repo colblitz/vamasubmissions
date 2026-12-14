@@ -8,7 +8,7 @@ Routes:
   POST /api/posts/{post_id}/edit          change tags / characters / series and optionally (un)mark reviewed
   GET  /api/review/next                   next post nobody has reviewed, with its tags
   GET  /api/review/progress               {reviewed, total}
-  GET  /api/review/stats                  admin: per-user review and edit counts
+  GET  /api/review/stats                  owner: per-user review and edit counts
 """
 
 import logging
@@ -23,7 +23,7 @@ from app.core.database import get_db
 from app.models.user import User
 from app.schemas.tagging import PostChange, PostTagState
 from app.services import post_service, tag_service
-from app.services.user_service import get_current_admin_user, get_current_user, get_viewer
+from app.services.user_service import get_current_owner_user, get_current_user, get_viewer
 from app.utils.thumbnail_sort import sort_thumbnails
 
 logger = logging.getLogger(__name__)
@@ -142,8 +142,8 @@ async def review_progress(
 @review_router.get("/stats")
 async def review_stats(
     days: int = Query(30, ge=1, le=365),
-    current_user: User = Depends(get_current_admin_user),
+    current_user: User = Depends(get_current_owner_user),
     db: Session = Depends(get_db),
 ):
-    """Admin only: per-user reviews and edits."""
+    """Owner only: per-user reviews and edits."""
     return {"progress": tag_service.progress(db), "users": tag_service.reviewer_stats(db, days)}
