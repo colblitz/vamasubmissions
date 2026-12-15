@@ -34,7 +34,8 @@ def get_edit_history(
     Returns:
         List of edit history entries
     """
-    q = db.query(EditHistory)
+    # Automatic additions (name loader) have no user; this log is for reviewing human edits
+    q = db.query(EditHistory).filter(EditHistory.suggester_id.isnot(None))
 
     if post_id:
         q = q.filter(EditHistory.post_id == post_id)
