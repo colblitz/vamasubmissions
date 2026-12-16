@@ -436,7 +436,12 @@ def apply_changes(
         post.reviewed_by = user.id
         db.add(
             PostReview(
-                post_id=post.id, user_id=user.id, action="review", added=added, removed=removed
+                post_id=post.id,
+                user_id=user.id,
+                action="review",
+                added=added,
+                removed=removed,
+                created_at=now,
             )
         )
     elif mark_reviewed is False and post.reviewed_at is not None:
@@ -444,13 +449,23 @@ def apply_changes(
         post.reviewed_by = None
         db.add(
             PostReview(
-                post_id=post.id, user_id=user.id, action="unreview", added=added, removed=removed
+                post_id=post.id,
+                user_id=user.id,
+                action="unreview",
+                added=added,
+                removed=removed,
+                created_at=now,
             )
         )
     elif mark_reviewed is True and (added or removed):
         db.add(
             PostReview(
-                post_id=post.id, user_id=user.id, action="edit", added=added, removed=removed
+                post_id=post.id,
+                user_id=user.id,
+                action="edit",
+                added=added,
+                removed=removed,
+                created_at=now,
             )
         )
     if added or removed or mark_reviewed is not None:

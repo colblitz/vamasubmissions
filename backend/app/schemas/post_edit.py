@@ -85,25 +85,26 @@ class PostEditList(BaseModel):
     limit: int = 50
 
 
-class EditHistoryEntry(BaseModel):
-    """Schema for edit history entry."""
+class EditHistoryChange(BaseModel):
+    """One value added to or removed from a post."""
 
     id: int
-    post_id: int
-    suggester_id: Optional[int]
-    approver_id: Optional[int]
     field_name: str
     action: str
     value: str
-    reason: Optional[str] = None
-    applied_at: datetime
+
+
+class EditHistoryEntry(BaseModel):
+    """One save by a person: kind is "edit", "review" (marked reviewed) or "unreview"."""
+
+    kind: str
+    post_id: int
     post_title: Optional[str] = None
     post_thumbnail: Optional[str] = None
-    suggester_username: Optional[str] = None
-    approver_username: Optional[str] = None
-
-    class Config:
-        from_attributes = True
+    user_id: Optional[int] = None
+    username: Optional[str] = None
+    applied_at: datetime
+    changes: List[EditHistoryChange] = []
 
 
 class EditHistoryList(BaseModel):

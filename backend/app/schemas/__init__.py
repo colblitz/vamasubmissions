@@ -11,6 +11,7 @@ from app.schemas.post import (
     PostUpdate,
 )
 from app.schemas.post_edit import (
+    EditHistoryChange,
     EditHistoryEntry,
     EditHistoryList,
     PostEdit,
@@ -63,6 +64,7 @@ __all__ = [
     "PostEditWithDetails",
     "PostEditApprove",
     "PostEditList",
+    "EditHistoryChange",
     "EditHistoryEntry",
     "EditHistoryList",
 ]

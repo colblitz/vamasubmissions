@@ -12,6 +12,21 @@ import { useConfirm } from "../../components/ui/confirmContext";
 import usePageTitle from "../../hooks/usePageTitle";
 import { formatDate, formatDateTime } from "../../utils/format";
 
+const FIELD_ORDER = ["characters", "series", "tags"];
+
+function headline(h) {
+  if (h.kind === "review") return `Reviewed by ${h.username}`;
+  if (h.kind === "unreview") return `Marked not reviewed by ${h.username}`;
+  const fields = FIELD_ORDER.filter((f) =>
+    h.changes.some((c) => c.field_name === f),
+  );
+  const list =
+    fields.length > 1
+      ? `${fields.slice(0, -1).join(", ")} and ${fields[fields.length - 1]}`
+      : fields[0];
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} changed by ${h.username}`;
+}
+
 /**
  * Owner: who has been reviewing and editing, the edit history with undo, bulk edits of names, and site usage stats.
  */
@@ -63,15 +78,17 @@ export default function ActivityPage() {
     else if (tab === "bulk") loadGlobal();
   }, [tab]);
 
-  const undo = async (id) => {
+  const undo = async (entry) => {
     const ok = await confirm({
-      title: "Undo this change?",
+      title: "Undo these changes?",
       message: "The post goes back to how it was before this edit.",
       confirmLabel: "Undo",
     });
     if (!ok) return;
     try {
-      await api.post(`/api/edits/history/${id}/undo`);
+      for (const c of [...entry.changes].reverse()) {
+        await api.post(`/api/edits/history/${c.id}/undo`);
+      }
       setMessage("Undone");
       setTimeout(() => setMessage(""), 4000);
       loadHistory();
@@ -170,7 +187,7 @@ export default function ActivityPage() {
           ) : (
             <ul className="space-y-2">
               {history.map((h) => (
-                <li key={h.id}>
+                <li key={`${h.post_id}-${h.user_id}-${h.applied_at}-${h.kind}`}>
                   <Card padding="p-3" className="flex items-center gap-3">
                     {h.post_thumbnail && (
                       <img
@@ -184,28 +201,44 @@ export default function ActivityPage() {
                       <div className="font-medium text-gray-900 dark:text-gray-100 truncate">
                         {h.post_title}
                       </div>
-                      <div className="text-gray-700 dark:text-gray-300">
-                        {h.field_name}:{" "}
-                        <span
-                          className={
-                            h.action === "ADD"
-                              ? "text-green-800 dark:text-green-400"
-                              : "text-red-700 dark:text-red-400"
-                          }
-                        >
-                          {h.action === "ADD" ? "+" : "−"}
-                          {h.value}
-                        </span>
+                      <div className="text-gray-900 dark:text-gray-100">
+                        {headline(h)}
                       </div>
+                      {FIELD_ORDER.map((f) => {
+                        const changes = h.changes.filter(
+                          (c) => c.field_name === f,
+                        );
+                        return changes.length > 0 ? (
+                          <div
+                            key={f}
+                            className="text-gray-700 dark:text-gray-300"
+                          >
+                            {f}:{" "}
+                            {changes.map((c) => (
+                              <span
+                                key={c.id}
+                                className={`mr-2 ${
+                                  c.action === "ADD"
+                                    ? "text-green-800 dark:text-green-400"
+                                    : "text-red-700 dark:text-red-400"
+                                }`}
+                              >
+                                {c.action === "ADD" ? "+" : "−"}
+                                {c.value}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null;
+                      })}
                       <div className="text-xs text-gray-600 dark:text-gray-400">
-                        {h.suggester_username} · {formatDateTime(h.applied_at)}
+                        {formatDateTime(h.applied_at)}
                       </div>
                     </div>
-                    {h.action !== "REJECTED" && (
+                    {h.changes.length > 0 && (
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => undo(h.id)}
+                        onClick={() => undo(h)}
                       >
                         Undo
                       </Button>

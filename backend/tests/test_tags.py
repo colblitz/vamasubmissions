@@ -97,7 +97,8 @@ def test_edit_confirm_reject_and_review(client, patron, db):
     hist = client.get(
         "/api/edits/history", params={"post_id": pid}, headers=patron["headers"]
     ).json()
-    assert len(hist["history"]) == 7
+    assert len(hist["history"]) == 1  # one save, not one row per value
+    assert hist["history"][0]["kind"] == "review" and len(hist["history"][0]["changes"]) == 7
     # take the reviewed mark off: the tags stay
     r = client.post(
         f"/api/posts/{pid}/edit", json={"mark_reviewed": False}, headers=patron["headers"]
@@ -175,7 +176,7 @@ def test_undo_a_tag_edit(client, admin, owner, db):
     hist = client.get(
         "/api/edits/history", params={"post_id": pid}, headers=admin["headers"]
     ).json()["history"]
-    entry = [h for h in hist if h["value"] == label and h["action"] == "ADD"][0]
+    entry = [c for h in hist for c in h["changes"] if c["value"] == label and c["action"] == "ADD"][0]
     assert (
         client.post(f"/api/edits/history/{entry['id']}/undo", headers=owner["headers"]).status_code
         == 200
